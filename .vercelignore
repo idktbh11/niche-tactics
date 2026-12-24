@@ -1,0 +1,7 @@
+# not part of the web version
+README.md
+electron/
+scripts/
+tools/
+release/
+node_modules/
