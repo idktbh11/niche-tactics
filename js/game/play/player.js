@@ -6,7 +6,8 @@
  * their own (rig.frameOnLegs).
  *
  * States: idle | run | air | land | swim | attack | charge | release | cast |
- *         dash | block | stagger | hurt | ko | scripted (cutscenes)
+ *         dash | block | stagger | hurt | ko (dying: js/game/play/death.js has
+ *         you from there) | scripted (cutscenes)
  *
  * In water (a level with water holes: poolAt(x)): you float at the surface,
  * hold down to dive, jump to kick up through it (or, at the top, to leap
@@ -130,6 +131,8 @@
       this.diving = false;
       this.swimCd = 0;
       this.swimKick = 0;
+      this.ox = 0; // where the world was, the last time you were drawn (render)
+      this.oy = 0;
     }
 
     get x() { return this.body.x; }
@@ -209,6 +212,10 @@
     update(dt) {
       const s = this.hero.stats();
       this.stateTime += dt;
+      if (this.state === 'ko') {
+        this.play.death.fall(dt);
+        return;
+      }
       this.timers(dt, s);
       if (this.control) this.think(dt, s);
       if (!this.pinned) this.physics(dt, s); // (pinned: a scene's moving you itself, e.g. up a wall)
@@ -379,9 +386,6 @@
         case 'hurt':
           this.decelerate(dt, PHYS.friction * 0.5);
           if (this.stateTime > 0.28) this.toFree();
-          break;
-        case 'ko':
-          this.updateKo(dt, s);
           break;
         default:
           break;
@@ -562,7 +566,7 @@
       v.number(this.x, this.y - 40, amount, false).color = '#7cc4ff';
       for (let k = 0; k < 7; k++) v.particles.spawn({ x: this.x + this.facing * 4 + rand(-3, 3), y: this.y - 26, vx: rand(-10, 10), vy: -rand(20, 55), life: rand(0.6, 1.1), color: '#d8f4ff', size: pick([1, 2]), layer: 1 });
       this.sfx('drown');
-      if (this.hp <= 0 && this.state !== 'ko') this.knockOut();
+      if (this.hp <= 0 && this.state !== 'ko') this.knockOut({ by: 'water' });
     }
 
     /** Into the water: a splash (bigger the faster you came in). */
@@ -1509,7 +1513,8 @@
     }
 
     /**
-     * Something attacks us. hit: { amount, dir, kb, projectile, cold (snow or ice: the winter coat keeps it out) }.
+     * Something attacks us. hit: { amount, dir, kb, projectile, cold (snow or ice: the winter coat keeps it out), by (what
+     * did it: the creature, or a word for whatever else it was - what you died of, if you do: js/data/death-lines.js) }.
      * Returns 'shield' | 'parry' | 'deflect' | 'block' | 'hurt' | 'miss'.
      */
     /** Something's hit you: what came of it ('shield', 'parry', 'deflect', 'block', 'hurt', or 'miss'). The place hears about it too (play.onPlayerHit). */
@@ -1620,39 +1625,30 @@
       if (amount) v.number(this.x, this.y - 40, amount, false).color = '#ff9a8a';
       this.sfx(hit.sound || 'hurt');
       this.game.camera.shake(0.25);
-      if (this.hp <= 0) this.knockOut();
+      if (this.hp <= 0) this.knockOut(hit);
     }
 
-    knockOut() {
-      this.ability = null;
-      this.setState('ko');
-      this.setAnim('ko', true);
-      this.body.vx *= 0.5;
-      this.invuln = 99;
-      this.sfx('ko');
-      this.play.onKnockOut();
-    }
-
-    updateKo(dt, s) {
-      this.decelerate(dt, PHYS.friction);
-      const done = (name) => this.anim === name && this.animTick >= this.rig.anim(name).ticks;
-      if (this.stateTime > 1.6 && this.anim === 'ko') {
-        this.setAnim('rise', true);
-        this.animRate = 1.3;
-      } else if (done('rise')) {
-        this.setAnim('standUp', true);
-        this.animRate = 1.8;
-      } else if (done('standUp')) {
-        this.hp = s.maxHp;
-        this.stamina = s.maxStamina;
-        this.invuln = 1;
-        this.toFree();
+    /** That's you done for (hit: what did it - by - and which way it knocked you, if it did). js/game/play/death.js takes it from here. */
+    knockOut(hit = {}) {
+      if (this.play.leaving || this.play.recalling) {
+        this.hp = 1; // (halfway out of here already: it's a near thing, but you're gone)
+        return;
       }
+      this.hp = 0;
+      this.move = null;
+      this.ability = null;
+      this.shield = 0;
+      this.control = false;
+      this.setState('ko');
+      this.invuln = 99;
+      this.play.death.start(hit);
     }
 
     // --- drawing ----------------------------------------------------------------------------
 
     render(ctx, ox, oy) {
+      this.ox = ox;
+      this.oy = oy;
       if (this.state === 'ability' && this.ability && this.ability.def.render) return this.ability.def.render(this, ctx, ox, oy, this.ability);
       const f = this.currentFrame();
       if (!f.canvas) return;

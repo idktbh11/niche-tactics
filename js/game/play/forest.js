@@ -18,8 +18,9 @@
  *   the gate    a long way further on still (GATE_AT), a wall in the trees - off behind the nearest of them,
  *               a round tower at the end of it - and in it a gate, right across your way, so tall it goes up
  *               out of sight (js/art/gate-art.js; what happens there is js/game/play/forest-gate.js). As far
- *               as you can go (maxX): there's no getting round it. (The forest outside the kingdom's back
- *               gate is this painting too - js/game/play/kingdom.js - with no wall off in the trees: walled)
+ *               as you can go (maxX): there's no getting round it. (The forest round the back of the kingdom,
+ *               outside its other gate, is this painting too - js/game/play/backwoods.js - with no wall off
+ *               in the trees: walled)
  *
  * Up to the gate it's endless: the bands are tiles that wrap, and what's on them comes from the stretch
  * it's in (the same every time you pass). To the left, a little way behind where you landed, the trunk of
@@ -81,7 +82,8 @@
   // (they cast a shadow: how wide, next to the sprite)
   const SHADOW = { tree: 0.42, bush: 0.86, lowBush: 0.86, rock: 0.9, stump: 0.7, log: 0.9, sapling: 0.3 };
 
-  // where things happen: it's bare round there (and no tree goes past in front). The bushes that rustle are always there
+  // where things happen: it's bare round there (and no tree goes past in front) - in this forest; the bit of it round the
+  // back of the elven kingdom has its own (js/game/play/backwoods.js: this.scenes). The bushes that rustle are always there
   const SCENES = [START, GUARD_AT, RUSTLE_AT, GATE_AT];
   const RUSTLERS = [{ at: RUSTLE_AT, dx: -150, seed: 1 }, { at: RUSTLE_AT, dx: -84, seed: 4 }];
   /** Where a row has something that's to be dx px from x, with the view on x. */
@@ -174,6 +176,9 @@
       this.maxX = GATE_AT + 90; // (the gate)
       this.width = Infinity;
       this.lift = 0; // how far up the view's looking (px)
+      this.sun = 1; // how much sun there is (0-1)
+      this.gloom = null; // the black fog, where there is any (js/game/play/dark-forest.js)
+      this.scenes = SCENES; // (where it's bare)
       this.walled = true; // (the kingdom's wall in the trees, near the gate: not when this is just the forest outside its back gate)
       // the moss under your feet, all the way; the giant tree behind you
       this.solids = [{ x: -1e9, y: FLOOR, w: 2e9, h: 200 }, { x: EDGE - 4000, y: -2000, w: 4000, h: 4000 }];
@@ -338,7 +343,7 @@
       const row = ROWS[r];
       const f = rowFactor((row.y[0] + row.y[1]) / 2);
       const view = camX * f;
-      const bare = row.clear ? SCENES.map((x) => rowX(x, f)) : [];
+      const bare = row.clear ? this.scenes.map((x) => rowX(x, f)) : [];
       const wall = rowX(EDGE, f);
       const out = [];
       for (let n = Math.floor((view - SEEN) / CHUNK); n <= Math.floor((view + W + SEEN) / CHUNK); n++) {
@@ -401,7 +406,7 @@
       if (player) this.trackSteps(player);
       this.you = player ? player.x : -1e9;
       // pollen, hanging in the light
-      if (this.quality.ambient && Math.random() < dt * 9) {
+      if (this.quality.ambient && Math.random() < dt * 9 * this.sun) {
         this.particles.spawn({ x: camX + rand(-20, W + 20), y: rand(70, 300), vx: rand(-9, 2), vy: rand(-5, 6), life: rand(4, 8), colors: ['#ffffe0', '#f6f2a0', '#d8e87a', '#f6f2a0'], size: 1, wobble: 5, wobbleSpeed: rand(0.6, 1.4), layer: Math.random() < 0.4 ? 1 : 0 });
       }
       // what's burnt goes on smoking, for a while after the landing
@@ -422,7 +427,7 @@
         this.veil.set(n, damp(k === undefined ? 1 : k, hides ? 0.42 : 1, 7, dt));
       }
       this.birds = this.birds.filter((b) => b.y > -12 && b.x > -60 && b.x < W + 60);
-      if (this.quality.ambient && (this.nextBirds -= dt) <= 0) {
+      if (this.quality.ambient && this.sun > 0.6 && (this.nextBirds -= dt) <= 0) {
         this.nextBirds = rand(9, 20);
         const dir = Math.random() < 0.5 ? 1 : -1, y = rand(70, 130);
         for (let i = 0; i < pick([2, 3, 5]); i++) this.birds.push({ x: dir > 0 ? -10 - i * rand(9, 16) : W + 10 + i * rand(9, 16), y: y + rand(-9, 9), vx: dir * 46, vy: rand(-3, 1), t: rand(0, 1), wait: 0 });
@@ -458,6 +463,7 @@
         if (l === 'beams') this.drawBeams(h, 0, camX, 0, 0);
         else this.drawWrapped(h, l.canvas, l.f, l.y, camX, 0, 0);
         if (i === 2) this.drawBirds(h);
+        if (this.gloom) this.gloom.far(h, i, camX);
       });
       ctx.drawImage(fb, ox, oy);
       // the ground, band by band
@@ -482,7 +488,7 @@
       this.drawGiant(ctx, camX, ox, oy);
       this.drawGate(ctx, camX, ox, oy);
       if (this.scorched) ctx.drawImage(A.scorch(), Math.round(START - camX - A.scorch().width / 2 + ox), FLOOR - 8 + oy);
-      if (this.quality.ambient) this.drawButterflies(ctx, camX, ox, oy);
+      if (this.quality.ambient && this.sun > 0.5) this.drawButterflies(ctx, camX, ox, oy);
       this.particles.render(ctx, ox - Math.round(camX), oy, 0);
     }
 
@@ -504,6 +510,7 @@
 
     /** One depth of sunbeams (0 far off, 1 right here): each slowly brightening and dimming as the leaves move. */
     drawBeams(ctx, i, camX, ox, oy) {
+      if (this.sun <= 0.01) return;
       const B = BEAMS[i], view = camX * B.f;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -512,7 +519,7 @@
         if (!b.on) continue;
         const s = A.beam(b.w, 300, b.seed), x = Math.round(b.x - view - b.w / 2);
         if (x > W || x + s.width < 0) continue;
-        ctx.globalAlpha = b.alpha * (0.78 + 0.22 * Math.sin(this.time * 0.5 + b.ph));
+        ctx.globalAlpha = this.sun * b.alpha * (0.78 + 0.22 * Math.sin(this.time * 0.5 + b.ph));
         ctx.drawImage(s, x + ox, b.foot - 300 + oy);
       }
       ctx.restore();
@@ -520,6 +527,7 @@
 
     /** Where the ones right here land. */
     drawPools(ctx, camX, ox, oy) {
+      if (this.sun <= 0.01) return;
       const B = BEAMS[1];
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -527,7 +535,7 @@
         const b = this.beams(1, n);
         if (!b.on) continue;
         const s = A.pool(Math.round(b.w * 1.9));
-        ctx.globalAlpha = Math.min(1, b.alpha * 1.5) * (0.78 + 0.22 * Math.sin(this.time * 0.5 + b.ph));
+        ctx.globalAlpha = this.sun * Math.min(1, b.alpha * 1.5) * (0.78 + 0.22 * Math.sin(this.time * 0.5 + b.ph));
         ctx.drawImage(s, Math.round(b.x - camX - s.width / 2) + ox, b.foot - (s.height >> 1) + oy);
       }
       ctx.restore();
@@ -631,7 +639,7 @@
       const view = camX * FORE.f, out = [];
       for (let n = Math.floor((view - FORE.every) / FORE.every); n <= Math.floor((view + W + 100) / FORE.every); n++) {
         const at = n * FORE.every + Utils.hash2(n, 91) * FORE.spread, sx = Math.round(at - view);
-        if (sx < -90 || sx > W + 90 || SCENES.some((x) => Math.abs(at - rowX(x, FORE.f)) < 210)) continue;
+        if (sx < -90 || sx > W + 90 || this.scenes.some((x) => Math.abs(at - rowX(x, FORE.f)) < 210)) continue;
         out.push({ n, sx });
       }
       return out;

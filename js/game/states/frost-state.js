@@ -67,7 +67,6 @@
     keep: [[NT.Frost.CAVE_AT - 600, Infinity]],
   });
   const STUCK = 0.8; // how far into the white past the cave (Frost.whiteAt) you can't get on into the wind at all
-  const KO_LINES = ['the cold gets you. you lie there a while, going numb. the snow doesn\'t care.', 'face down in the snow. when you come round, whatever it was has wandered off.'];
 
   class FrostState extends NT.BiomeState {
     /** params: { slot, x (where to be, back from the facility), recalled (came by the recall), fromCave (walked back out of the cave) } */
@@ -108,7 +107,6 @@
       this.soul = null; // the black soul, at the end of the way on past the cave (js/game/play/frost-soul.js)
       this.timeScale = 1; // (its slow motion: everything but the camera and the scripts)
       this.bars = 0; // (its black bars)
-      this.zoomBuf = null; // (its close shots: the view drawn here, then the middle of it blown up)
       if (st.vuka) this.level.maxX = F.END_AT + 400; // (the way on: through the white, past where it used to stop you)
       this.player = new NT.Player(this, this.hero, x, this.level.floor);
       this.hud = new NT.HUD(this);
@@ -554,19 +552,10 @@
     }
 
     /** Down in the snow: you come round where you fell, and whatever it was has gone. */
-    onKnockOut() {
-      const g = this.game, p = this.player, self = this;
-      g.toasts.show(pick(KO_LINES), { duration: 3.5 });
-      g.scripts.start((function* () {
-        yield 1.1;
-        g.fadeColor = '#000000';
-        const out = g.tweens.to(g, { fade: 1 }, 0.5, { ease: Ease.inQuad });
-        yield () => out.done;
-        self.clearOut();
-        self.camX = p.x - W / 2;
-        yield 0.5;
-        g.tweens.to(g, { fade: 0 }, 0.7, { ease: Ease.outQuad });
-      })());
+    comeRound() {
+      this.clearOut();
+      this.player.body.y = this.level.floor;
+      this.camX = this.player.x - W / 2;
     }
 
     /** Everything out here gone (it turns up again as you go on). */
@@ -766,29 +755,8 @@
         this.renderScene(ctx);
         return;
       }
-      // the black soul's scene: the impact frame, the instant its beam comes down...
-      if (S.impact) {
-        S.renderImpact(ctx);
-        return;
-      }
-      // ...a close shot: the view drawn as ever, then the middle of it blown up (2x: still crisp)...
-      if (S.zoom.k > 1) {
-        if (!this.zoomBuf) {
-          this.zoomBuf = NT.Sprite.canvas(W, H);
-          this.zoomBuf.getContext('2d').imageSmoothingEnabled = false;
-        }
-        const z = this.zoomBuf.getContext('2d'), k = S.zoom.k, w = W / k, h = H / k;
-        z.fillStyle = '#000000';
-        z.fillRect(0, 0, W, H);
-        this.renderScene(z);
-        const x0 = Math.round(clamp(S.zoom.x - w / 2, 0, W - w)), y0 = Math.round(clamp(S.zoom.y - h / 2, 0, H - h));
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(this.zoomBuf, x0, y0, w, h, 0, 0, W, H);
-      } else {
-        this.renderScene(ctx);
-      }
-      // ...and the roar: everything red
-      if (S.redK > 0.01) S.renderRed(ctx);
+      // (the black soul's scene: its impact frame, its close shots, the red of its roar)
+      S.render(ctx, (c) => this.renderScene(c));
     }
 
     /** Out here: the place, what's in it, you, and over it all the storm (and in it, at the end, the black soul). */

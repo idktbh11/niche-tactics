@@ -20,7 +20,13 @@
  * elves of the elven kingdom (js/art/elves/): their ears (app.elf), braids and the like,
  * open helms (the hair let out the back: HATS[..].open), a plate with a tabard down the
  * front (topStyle 'elfPlate', gold-edged in app.trim), a pauldron (app.pauldron), a long
- * tunic (topStyle 'longTunic').
+ * tunic (topStyle 'longTunic'). And two of its princesses (js/art/elves/princesses.js): hair
+ * down to the hips that goes another colour at the ends (hairStyle 'princess': the ends in
+ * app.cord), a circlet of leaves, an archer's dress (topStyle 'archerDress': the bodice in
+ * top2, edged in app.trim), a quiver at the hip (app.quiver), a kid's frock (topStyle
+ * 'frock') and what's round her neck (app.pendant). And the spies in black
+ * (js/art/spies.js): a cloth over the face (MASKS.cloth), a strap across the chest
+ * (app.strap).
  *
  * Template symbols (facing right):
  *   S skin  s skin shade  k skin deep  L skin light
@@ -344,6 +350,71 @@
     front: HAIR.long.front,
   };
 
+  // ...and down to her hips (the elven princess): a braid round the crown of her head, the rest of it loose, in waves,
+  // and going another colour toward the ends (R: the cord's)
+  HAIR.princess = {
+    dx: -2, dy: -2, rows: R(`
+      .....hHHHH.....
+      ....hHJJHHHH...
+      ...hJHhJHhJHhH.
+      ..hHHJHhJHhJHhH
+      ..hHHHHHHHHHHHH
+      .hHHJHHHHHh....
+      .hHHJHHHh......
+      .hHJHHHh.......
+      .hHJHHHh.......
+      .hHJHHh........
+      .hHHHHh........
+      .hHHHh.........
+      ..hHHh.........
+    `),
+    back: R(`
+      ..hHHH.
+      .hHHJHH
+      .hHJHHH
+      hHHJHHh
+      hHHJHHh
+      hHHHJHh
+      .hHHJHHh
+      .hHRHJHh
+      .hRRHHRh
+      ..RRRHRR
+      ..RhRRRh
+      ...R.RR.
+      .....R..
+    `),
+    backDx: -4, backDy: 9,
+    front: HAIR.long.front,
+  };
+
+  // ...and her little sister's: two fat bunches tied up high, one behind and one this side of her head, with bows on them
+  HAIR.bunches = {
+    dx: -5, dy: -3, rows: R(`
+      ...........hh....
+      ..hh.....hHHHH...
+      .hHHRR.hHJJHHHH..
+      hHJHhRhHJJHHHHHH.
+      hHJHHRhHHHHHHHHHh
+      hHHJHhhHHHHHHh...
+      hHHJHh.hHHHHh....
+      .hHHHh.hHHHh.....
+      .hHHh..hHHh......
+      ..hHh...hh.......
+      ...h.............
+    `),
+    front: R(`
+      ....hHHHHh....
+      ..hHHHJJHHHh..
+      .hHHHJJHHHHHh.
+      hhHHHHHHHHHHhh
+      HRHhHhHHhHhHRH
+      HHh........hHH
+      HHh........hHH
+      hHh........hHh
+      .h..........h.
+    `),
+  };
+
   // Long hair on someone with lashes (the player, as a girl): the fringe stops a pixel short of the eye, so
   // the eye, its lashes and the hair don't run together into one dark smudge.
   HAIR.long.lashed = { dx: HAIR.long.dx, dy: HAIR.long.dy, rows: HAIR.long.rows.map((row, y) => (y === 4 ? '.hHHHHHHh....' : row)) };
@@ -403,6 +474,22 @@
         aaAAAAAGG......
         .aaAAAAGGG.....
         ..aaaaGGGG.....
+      `),
+      // (from the front, the head turned toward you: the ruff all the way round your face)
+      front: R(`
+        ....aAAAAAa....
+        ..aAAAZZAAAAa..
+        .aAAAZAAAAAAAa.
+        .aAAGGGGGGGAAa.
+        aAAGG.....GGAAa
+        aAGG.......GGAa
+        aAGG.......GGAa
+        aAGG.......GGAa
+        aAGG.......GGAa
+        aAAGG.....GGAAa
+        .aAGGG...GGGAa.
+        ..aaGGGGGGGaa..
+        ....aaaaaaa....
       `),
     },
     beanie: {
@@ -566,6 +653,13 @@
         .GGGGGGGGZ
       `),
     },
+    // (the elven princess) a circlet of little leaves (G), a stone at the front of it (Z); her hair's out from under it
+    leafCirclet: {
+      dx: 0, dy: 1, open: true, rows: R(`
+        ..G..G..GG..
+        ...GG.GG.GZG
+      `),
+    },
     // flowers in the hair: a crown of them (Z, A: two colours of petals; G: their leaves)
     flowerCrown: {
       dx: 0, dy: -2, rows: R(`
@@ -627,7 +721,31 @@
         ......mMMMMm
         .......mmmm.
       `),
+      // (from the front, the head turned toward you: a pane over each eye, the filter can under them, the strap both sides)
+      front: R(`
+        ..NNNMMMm...
+        TNMMMMMMrMT.
+        tMVVvMVVvMt.
+        .MVVVMVVVm..
+        .MMMMMMMMm..
+        .mRmBBBmMm..
+        ..mMmmmMm...
+        ...mmmmm....
+      `),
       map: { M: '#8f6a50', N: '#c09a78', m: '#5c4032', r: '#cc6a2c', R: '#8e3f1c', V: '#1d1a26', v: '#8fd8ee', T: '#5a4030', t: '#3a281e', B: '#e0c8a4' },
+    },
+    // (the spies) a black cloth over the nose and mouth, tied behind: a fold or two in it. M cloth, N the light on it, m its folds
+    cloth: {
+      dx: 0, dy: 5, rows: R(`
+        ...........M
+        ....mMMMMMMN
+        ...mMMMMMMMN
+        ...mMMmMMMM.
+        ...mMMMmMMm.
+        ....mmMMMm..
+        ......mm....
+      `),
+      map: { M: '#2a2a35', N: '#45455a', m: '#16161e' },
     },
   };
 
@@ -729,6 +847,14 @@
       f.s.f
       f.f.f
     `), map: { h: '#c8d2de', s: '#c9a06a', S: '#8a5a36', f: '#e4e8ee' } },
+    // handcuffs, on (your hands behind your back): the near one, round your wrist, and the links to the other
+    cuffs: { ax: 2, ay: 1, rows: R(`
+      .XZ.
+      XxXZ
+      X.cX
+      .Xc.
+      ..c.
+    `), map: { X: '#3c4454', x: '#1e2430', Z: '#e4be4e', c: '#5a6474' } },
     // the wall-climbing claws, held up: three hooked blades on a strap
     climbingClaws: { ax: 1, ay: 4, rows: R(`
       k.k.k
@@ -1624,6 +1750,8 @@
         if (style === 'apron' && x >= x0 + 2 && row >= 2) c = x === x0 + 2 ? T2[1] : T2[2];
         if (style === 'armor') c = row === 1 || x === x1 ? T[3] : x === x0 ? T[1] : T[2];
         if (style === 'jumpsuit' && x === x0 + 3 && row > 0) c = T2[1]; // zipper
+        if (style === 'archerDress' && row >= 2) c = x === x0 ? T2[1] : row === 2 && pal.trim ? pal.trim[1] : x === x1 - 2 ? T2[3] : T2[2]; // (the bodice, laced up in front)
+        if (style === 'frock' && row === 0) c = T2[2]; // (its collar)
         if (style === 'elfPlate') c = row === 0 || x === x0 + 2 ? T[3] : x === x0 ? T[1] : x >= x1 - 1 ? T[2] : row === 3 ? T[1] : T[2]; // (a ridge down it, catching the light; a seam across)
         buf.set(x + sh(y), y, c);
       }
@@ -1671,12 +1799,40 @@
       }
     }
     // belt
-    if (style !== 'robe' && style !== 'dress' && style !== 'kosode' && !app.plain) {
+    if (style !== 'robe' && style !== 'dress' && style !== 'kosode' && style !== 'frock' && !app.plain) {
       const beltY = bottom;
       const x1 = left + tw - 1 + (b.belly ? b.belly : 0);
       buf.hline(left, x1, beltY, pal.belt);
       buf.set(x1 - 1, beltY, pal.buckle);
     }
+  }
+
+  /** (the elven princess) A quiver slung at the hip, behind her: the arrows' white feathers sticking up out of it. */
+  function drawQuiver(buf, app, pal, b, ox, oy, floor) {
+    const Q = Color.ramp(app.quiver, 1, 1, 0.1).map(C), hip = b.hipY + oy, x = b.cx - 5 + ox;
+    const ex = x - 3 - Math.max(0, hip + 5 - floor), ey = Math.min(hip + 4, floor - 1); // (sat on the ground: it lies along it)
+    buf.limb(x, hip - 4, ex, ey, 3, [Q[1], Q[1]]);
+    buf.line(x, hip - 4, ex, ey, Q[2]);
+    buf.hline(x, x + 2, hip - 4, pal.trim ? pal.trim[1] : Q[0]);
+    for (const [dx, dy] of [[0, -6], [1, -7], [2, -6], [1, -5], [3, -5]]) buf.set(x + dx, hip + dy, C('#f6f2e6'));
+  }
+
+  /** What's round her neck: a cord, and a stone on it. */
+  function drawPendant(buf, app, b, ox, oy, lean) {
+    const x = b.cx + ox + lean, y = b.shoulderY + oy, gem = Color.ramp(app.pendant, 1, 1, 0.14).map(C);
+    buf.set(x, y, C('#6a4a2c'));
+    buf.set(x + 1, y + 1, C('#6a4a2c'));
+    buf.set(x + 1, y + 2, gem[1]);
+    buf.set(x + 2, y + 2, gem[2]);
+    buf.set(x + 1, y + 3, gem[0]);
+    buf.set(x + 2, y + 3, gem[1]);
+  }
+
+  /** (the spies) A strap across the chest, shoulder to hip, a buckle on it. */
+  function drawStrap(buf, app, b, ox, oy, lean) {
+    const c = Color.ramp(app.strap, 1, 1, 0.12).map(C), left = b.cx - Math.floor(b.torsoW / 2) + ox;
+    const top = b.shoulderY + oy + 1, n = b.hipY - 2 + oy - top;
+    for (let i = 0; i <= n; i++) buf.set(left + b.torsoW - 2 - Math.round((i / n) * (b.torsoW - 3)) + Math.round(lean * (1 - i / n)), top + i, i === 3 ? C('#a8b0c0') : c[1]);
   }
 
   /** Long garments (robes, dresses, apron skirts, tunics) drawn over the legs. */
@@ -1691,6 +1847,8 @@
     else if (style === 'tunic') { len = 3; flare = 1; }
     else if (style === 'coat') { len = 5; flare = 1; }
     else if (style === 'longTunic') { len = 6; flare = 1; }
+    else if (style === 'archerDress') { len = 6; flare = 3; }
+    else if (style === 'frock') { len = 4; flare = 2; }
     if (style === 'elfPlate') {
       // (the elven kingdom) plates hung from the belt over the hips, and the tabard down the front over them to the knee
       const T = pal.top, T2 = pal.top2, front = left + tw - 1;
@@ -1700,6 +1858,13 @@
         if (pal.trim && r < 5) buf.set(front - 1, hip + r, pal.trim[0]);
       }
       return;
+    }
+    if (style === 'archerDress' || style === 'frock') {
+      const room = Math.max(2, b.groundY + gy - hip); // (sat on the ground: it's spread out over it)
+      if (len > room) {
+        flare += Math.min(3, len - room);
+        len = room;
+      }
     }
     if (len <= 0) return;
     for (let r = 0; r < len; r++) {
@@ -1714,11 +1879,45 @@
         if (r === len - 1) c = cols[0];
         if ((style === 'robe' || style === 'dress') && x === x0 + 2 && r > 1) c = cols[1];
         if (style === 'longTunic' && r >= len - 2) c = r === len - 1 ? pal.top2[1] : pal.top2[2]; // (a band of the other colour round the hem)
+        if (style === 'archerDress') c = r === len - 1 ? (pal.trim ? pal.trim[(x - x0) % 3 ? 1 : 2] : cols[0]) : x === x0 || (x === x0 + 3 && r > 1) || (x === x1 - 2 && r > 2) ? cols[1] : x === x1 - 1 ? cols[3] : cols[2]; // (folds in it, a gold hem)
+        if (style === 'frock') c = r === len - 1 ? pal.top2[2] : x === x0 || (x === x0 + 2 && r > 1) || (x === x1 - 1 && r > 1) ? cols[1] : cols[2];
         buf.set(x, hip + r, c);
       }
     }
     if (style === 'robe') buf.hline(left, left + tw - 1, hip - 1, pal.belt);
   }
+
+  const TEAR = [C('#5cb8f4'), C('#c4ecff')];
+
+  // a small hand on somebody's own face (pose.palms), from the corner of the head's box: over the eyes, fingers up; over
+  // them but for a gap to look through; and flat over an ear. (o: an edge to it, there being nothing but her own cheek and
+  // hair behind it. The other hand's the far side of her head)
+  const PALMS = {
+    eyes: { dx: 5, dy: 1, rows: R(`
+      .o.o.o.
+      oLoLoLo
+      oMlMlMo
+      oMlMlMo
+      oMMMMMo
+      .oMMMo.
+    `) },
+    peek: { dx: 5, dy: 2, rows: R(`
+      .oo.oo.
+      oMo.oMo
+      oLo.oLo
+      oMo.oMo
+      oMMMMMo
+      .oMMMo.
+    `) },
+    ears: { dx: -1, dy: 2, rows: R(`
+      .ooo..
+      oLoLo.
+      oMlMlo
+      oMlMMo
+      oMMMMo
+      .oMMo.
+    `) },
+  };
 
   function drawFace(buf, pal, pose, hx, hy, app) {
     const ex = hx + EYE_X, ey = hy + EYE_Y;
@@ -1726,6 +1925,18 @@
       case 'closed':
         buf.set(ex - 1, ey + 1, pal.skin[0]);
         buf.set(ex, ey + 1, pal.skin[0]);
+        break;
+      case 'shut':
+        // (dead to the world: a dark curve you can see from across the room - js/art/hero-anims.js, dying)
+        buf.set(ex - 2, ey + 1, pal.eye);
+        buf.set(ex - 1, ey + 2, pal.eye);
+        buf.set(ex, ey + 1, pal.eye);
+        break;
+      case 'squeezed':
+        // (screwed up tight, crying: >)
+        buf.set(ex - 1, ey, pal.eye);
+        buf.set(ex, ey + 1, pal.eye);
+        buf.set(ex - 1, ey + 2, pal.eye);
         break;
       case 'half':
         buf.set(ex, ey + 1, pal.eye);
@@ -1748,12 +1959,18 @@
       buf.set(ex - 1, ey + 2, pal.scar);
       buf.set(ex - 1, ey + 3, pal.scar);
     }
-    if (app.lashes && pose.eyes !== 'closed') {
+    if (app.lashes && !['closed', 'shut', 'squeezed'].includes(pose.eyes)) {
       // eyelashes: a flick up off the top of the eye, out in front (up, not along the top: that's a lowered lid,
       // and looks annoyed). Her fringe stops a pixel short of the eye for it (lashed, in drawHead), so the hair,
       // the lashes and the eye don't run together.
       const top = pose.eyes === 'wide' ? ey - 1 : pose.eyes === 'half' ? ey + 1 : ey;
       buf.set(ex + 1, top - 1, pal.eye);
+    }
+    if (pose.tears) {
+      // (sobbing: streaming down her cheeks from both corners of her eyes, a bright drop on its way down each)
+      for (const [x, y, n] of [[ex - 2, ey + 2, 4], [ex + 1, ey + 2, 3]]) {
+        for (let i = 0; i < n; i++) buf.set(x, y + i, TEAR[(i + pose.tears) % 2]);
+      }
     }
     if (app.plain) return; // no mouth, no blush: just eyes
     const mx = hx + MOUTH_X, my = hy + MOUTH_Y;
@@ -1762,6 +1979,10 @@
         buf.set(mx, my, pal.mouth);
         buf.set(mx, my + 1, pal.mouth);
         buf.set(mx - 1, my, pal.mouth);
+        break;
+      case 'wail':
+        buf.rect(mx - 2, my - 1, 3, 2, C('#7c2e3c'));
+        buf.set(mx - 1, my, C('#e0607a'));
         break;
       case 'tongue':
         buf.set(mx, my, pal.mouth);
@@ -2110,13 +2331,25 @@
         buf.hline(ex, ex + 1, ey + 1, pal.skin[0]);
         continue;
       }
+      if (pose.eyes === 'shut') {
+        // (two dark curves, sagging in the middle; and a lash out at the corner)
+        buf.set(ex - 1, ey + 1, pal.eye);
+        buf.set(ex, ey + 2, pal.eye);
+        buf.set(ex + 1, ey + 1, pal.eye);
+        if (app.lashes) buf.set(ex + out * 2, ey, pal.eye);
+        continue;
+      }
       const top = pose.eyes === 'half' ? ey + 1 : pose.eyes === 'wide' ? ey - 1 : ey;
       buf.vline(ex, top, ey + 1, pal.eye);
       if (app.lashes) buf.set(ex + out, top - 1, pal.eye);
     }
-    if (app.hairStyle !== 'none') buf.template(hair.front || hair.rows, hairMap(pal), hx + (hair.front ? -1 : hair.dx), hy + (hair.front ? -1 : hair.dy));
+    const hat = app.hat && HATS[app.hat];
+    // (in the winter coat's hood your hair's inside it, as it is from the side)
+    if (app.hairStyle !== 'none' && app.hat !== 'coatHood') buf.template(hair.front || hair.rows, hairMap(pal), hx + (hair.front ? -1 : hair.dx), hy + (hair.front ? -1 : hair.dy));
+    const mask = app.mask && MASKS[app.mask];
+    if (mask && mask.front) buf.template(mask.front, mask._map || (mask._map = NT.Sprite.intMap(mask.map)), hx + mask.dx, hy + mask.dy);
     if (app.elf) drawTemplate(buf, ELF_EARS_FRONT, headMap(pal), hx, hy); // (both of an elf's)
-    if (app.hat && HATS[app.hat]) drawTemplate(buf, HATS[app.hat], hatMap(pal), hx, hy);
+    if (hat) buf.template(hat.front || hat.rows, hatMap(pal), hx + hat.dx, hy + hat.dy);
   }
 
   function composeFrame(app, pal, pose, frame) {
@@ -2137,13 +2370,14 @@
     const legColsBack = [pal.bottom[0], pal.bottom[1], pal.bottom[1]];
     const sleeve = app.topStyle === 'vest' || app.topStyle === 'apron' ? [pal.top[1], pal.top[2]] : [pal.top[1], pal.top[2]];
     const sleeveBack = [pal.top[0], pal.top[1]];
-    // line where the front arm crosses the body; softer on all-white characters
-    const outlineInt = app.plain ? C('#a8a6bc') : C('#1b1420');
+    // line where the front arm crosses the body; softer on all-white characters (and whoever has a rim of their own)
+    const outlineInt = app.plain ? C('#a8a6bc') : C(app.rim || '#1b1420');
     const hx = b.cx - 5 + ox + lean + pose.headDx;
     const hy = b.headY + oy + pose.headDy;
     const hair = HAIR[app.hairStyle] || HAIR.short;
     const wraps = app.wraps ? app.wraps.map(C) : null;
-    const weapon = app.weapon && pose.weapon && NT.Weapons ? pose.weapon : null;
+    const slung = app.weapon && pose.weapon && pose.weapon.sling ? pose.weapon : null; // (on your back: not in either hand)
+    const weapon = app.weapon && pose.weapon && !slung && NT.Weapons ? pose.weapon : null;
     const weaponBehind = weapon && (weapon.back || (weapon.hand === 'b' && !weapon.front));
     const drawWeapon = (after) => {
       const main = weapon.hand === 'b' ? armB.hand : armF.hand;
@@ -2154,6 +2388,7 @@
     // back layer
     if (pose.backItem) drawItem(buf, pose.backItem, armB.hand);
     if (weaponBehind) drawWeapon();
+    if (slung) for (const after of [false, true]) NT.Weapons.draw(buf, app.weapon, slung, [b.cx - 5 + ox + lean, b.shoulderY + 6 + oy], null, after);
     drawArm(buf, shoulderB, armB, sleeveBack, [pal.skin[0], pal.skin[1]], outlineInt, app.shortSleeves, wraps);
     if (app.winterCoat) coatCuff(buf, pal, armB, pal.fur[0]);
     if (pal.cuffs) ironCuff(buf, pal, armB, 0);
@@ -2172,11 +2407,14 @@
         buf.hline(b.cx - 4 + ox - spread, b.cx - 2 + ox, y, y % 3 ? capeCols[1] : capeCols[0]);
       }
     }
+    if (app.quiver) drawQuiver(buf, app, pal, b, ox, oy, b.groundY - 2 + gy);
     const leg = app.hakama ? drawHakamaLeg : drawLeg;
     leg(buf, b, hipB, legAt(pose.legs.back), legColsBack, pal.shoes, false);
     leg(buf, b, hipF, legAt(pose.legs.front), legCols, pal.shoes, true);
     drawTorso(buf, app, pal, b, ox, oy, lean);
     drawSkirt(buf, app, pal, b, ox, oy, gy);
+    if (app.strap) drawStrap(buf, app, b, ox, oy, lean);
+    if (app.pendant) drawPendant(buf, app, b, ox, oy, lean);
     if (app.winterCoat) drawWinterCoat(buf, pal, b, ox, oy, lean, gy);
     if (app.cloak) drawCloakSide(buf, pal, b, ox, oy, lean, gy);
     if (app.blanket) drawBlanketSide(buf, pal, b, ox, oy, lean, gy);
@@ -2205,8 +2443,10 @@
       buf.set(b.cx - 4 + ox + lean, b.shoulderY + 1 + oy, sc[0]);
       buf.set(b.cx - 5 + ox + lean, b.shoulderY + 2 + oy, sc[1]);
     }
+    if (pose.kid) NT.Princesses.inArms(buf, pose.kid, pose.ux, pose.uy); // (ellia, in your arms: this side of you, and behind that arm)
     // front arm + held item
     drawArm(buf, shoulderF, armF, sleeve, [pal.skin[1], pal.skin[2]], outlineInt, app.shortSleeves, wraps);
+    if (pose.palms) buf.template(PALMS[pose.palms].rows, { M: pal.skin[2], L: pal.skin[3], l: pal.skin[0], o: outlineInt }, hx + PALMS[pose.palms].dx, hy + PALMS[pose.palms].dy);
     if (app.torn) tornArm(buf, pal, shoulderF, armF);
     if (app.winterCoat) coatCuff(buf, pal, armF, pal.fur[1]);
     if (pal.cuffs) ironCuff(buf, pal, armF, 1);
@@ -2220,6 +2460,7 @@
     if (app.dots) dotify(buf, [pal.cloak, pal.top, pal.bottom], C(app.dots)); // (a black gi and cloak, white-dotted)
     if (app.blanket) plaid(buf, pal, ox, oy);
     if (frame && frame.shape) frame.shape(buf); // e.g. tipping the whole figure over, before it gets outlined
+    if (frame && frame.bare) return buf; // (going into somebody else's picture: no outline yet)
     // selective outline: each part gets a darker rim of its own color
     buf.outline((n) => Color.darkenInt(n, 0.3));
     if (weapon) drawWeapon(true); // thin details (strings, arrows) stay 1px

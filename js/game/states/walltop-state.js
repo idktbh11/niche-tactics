@@ -4,7 +4,7 @@
  * Up over the edge with the climbing claws, and then the long way round the top of the wall to the
  * opening in the roof: past guards, the entities (js/game/play/entities.js) and more of the desert's
  * creatures, each lot where it's always been (ENCOUNTERS). The storm's lighter up here and doesn't slow
- * you. Knocked out, you come round back at the last stretch you got to, and its lot are back too.
+ * you. Die, and you come round back at the last stretch you got to, and its lot are back too.
  * [interact] at the opening takes you in (js/game/states/roof-state.js).
  *
  * story.walltop is saved once you're up; a save continued after that starts here.
@@ -12,7 +12,7 @@
 (function (NT) {
   'use strict';
 
-  const { Ease, clamp, rand, pick } = NT.Utils;
+  const { Ease, clamp, rand } = NT.Utils;
   const W = NT.Config.width, H = NT.Config.height;
   const T = NT.WallTop;
 
@@ -211,39 +211,26 @@
       NT.DesertState.prototype.renderPoison.call(this, ctx, ox, oy);
     }
 
-    /** Knocked out: you come round back at the last stretch you'd got to, and its lot are waiting again. */
-    onKnockOut() {
-      const g = this.game, p = this.player, self = this;
-      g.toasts.show(pick(['flattened on the top of a wall. you come round further back.', 'down. when you come round, they\'re back where they were.']), { duration: 3.5 });
+    onDeath() {
       this.poisoned = 0;
-      g.scripts.start((function* () {
-        yield 1.1;
-        g.fadeColor = '#000000';
-        const out = g.tweens.to(g, { fade: 1 }, 0.5, { ease: Ease.inQuad });
-        yield () => out.done;
-        // the first lot you hadn't finished off is back where it was (all but the ones you killed: those are down for
-        // good), and every lot after it; you're just short of it (or, if you'd finished them all, where you fell)
-        let reset = -1;
-        for (let i = 0; i < ENCOUNTERS.length; i++) {
-          if (self.spawned[i] && self.foes.some((e) => e.encounter === i && !e.dead)) {
-            reset = i;
-            break;
-          }
-        }
-        for (const e of self.foes) e.gone = true;
-        self.foes = [];
-        self.projectiles = self.projectiles.filter((pr) => !pr.hostile);
-        if (reset >= 0) {
-          for (let i = reset; i < ENCOUNTERS.length; i++) self.spawned[i] = false;
-          p.body.x = Math.max(T.START_X, ENCOUNTERS[reset].x - 470);
-        }
-        p.body.y = T.FLOOR;
-        p.body.vx = 0;
-        p.body.vy = 0;
-        self.camX = p.x - W / 2;
-        yield 0.5;
-        g.tweens.to(g, { fade: 0 }, 0.7, { ease: Ease.outQuad });
-      })());
+    }
+
+    /** You come round back at the last stretch you'd got to, and its lot are waiting again. */
+    comeRound() {
+      const p = this.player;
+      // the first lot you hadn't finished off is back where it was (all but the ones you killed: those are down for
+      // good), and every lot after it; you're just short of it (or, if you'd finished them all, where you fell)
+      const reset = ENCOUNTERS.findIndex((_, i) => this.spawned[i] && this.foes.some((e) => e.encounter === i && !e.dead));
+      for (const e of this.foes) e.gone = true;
+      this.foes = [];
+      this.projectiles = this.projectiles.filter((pr) => !pr.hostile);
+      if (reset >= 0) {
+        for (let i = reset; i < ENCOUNTERS.length; i++) this.spawned[i] = false;
+        p.body.x = Math.max(T.START_X, ENCOUNTERS[reset].x - 470);
+        p.facing = 1;
+      }
+      p.body.y = T.FLOOR;
+      this.camX = p.x - W / 2;
     }
 
     /** In through the opening: into the roof. */

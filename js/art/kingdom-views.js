@@ -12,15 +12,13 @@
  *              Off its right side, behind a lower wall, the top of its training grounds: targets, dummies,
  *              banners on poles (they're in front of you, past the castle, the whole way through the district)
  *   the arch   arch(): the way into the market: a stone arch over the street, a gold leaf on its keystone
- *   indoors    hall(): the castle's hall - marble, pillars, tall windows and
- *              the light through them, banners, a green carpet the length of it, chandeliers; a door at each end.
- *              grounds(): its training grounds, behind the castle - the castle wall along the back, its arcade and
- *              banners; sand. Its racks, dummies and targets are rack(kind), dummy(seed), target(), stand()
  *   the gates  backGate(): the iron gate in the grounds' outer wall (leaves on spikes along the top: you can just
- *              about jump it), with the forest through its bars. bit(n): a piece of a door, broken
- *   the view   panorama(): the kingdom from the top of the gate - rooftops by the hundred, the market's awnings,
- *              chimneys smoking, the castle and its spires, the great trees round it all, the light coming down;
- *              rail(): the top of the gate, across the bottom of it (you're sat on it)
+ *              about jump it), the same from either side: the forest shows through it from the grounds, and the
+ *              grounds from the forest (js/game/play/backwoods.js) - with room between the bars to see who's at
+ *              them. bit(n): a piece of a door, broken
+ *
+ * Inside the castle's js/art/castle-hall.js, its training grounds are js/art/castle-grounds.js, and all of it from the
+ * top of the gate you climb is js/art/castle-view.js.
  *
  * Light comes from up on the right. Everything's made once and kept.
  */
@@ -30,7 +28,6 @@
   const { Color, PixelBuffer, Utils } = NT;
   const C = (h) => Color.toInt(h);
   const { clamp, TAU } = Utils;
-  const W = NT.Config.width, H = NT.Config.height;
   const GA = () => NT.GateArt, K = () => NT.KingdomArt, FA = () => NT.ForestArt;
   const cache = new Map();
   const kept = (name, fn) => {
@@ -44,8 +41,6 @@
   const hazy = (r, k) => r.map((c) => C(Color.mix(Color.intToHex(c), HAZE, k)));
 
   const MARBLE = ramp('#4a4a52', '#77777e', '#a2a2a6', '#c8c6c4', '#e4e2dc', '#f8f6f0');
-  const CARPET = ramp('#0c2a18', '#16422a', '#225a38', '#307446');
-  const STONEWARM = ramp('#3a332c', '#5a5146', '#7c7264', '#a09484', '#c2b6a4', '#ddd2c0');
 
   // --- far off ---------------------------------------------------------------------------------------
 
@@ -377,35 +372,6 @@
     return b.toCanvas();
   }
 
-  /** A rack: swords, spears, or bows, each with gold on it (they've money for gold on their practice swords). */
-  function rackArt(kind) {
-    const b = new PixelBuffer(46, 52), F = 51, I = GA().IRON, G = GA().GOLD, Tb = K().TIMBER;
-    for (const x of [4, 40]) for (let y = 8; y < F; y++) b.set(x, y, Tb[x === 4 ? 2 : 4]);
-    for (const y of [10, 30]) for (let x = 2; x < 44; x++) b.set(x, y, Tb[y === 10 ? 5 : 3]);
-    for (let x = 2; x < 44; x++) b.set(x, F - 1, Tb[2]);
-    for (let i = 0; i < 6; i++) {
-      const x = 9 + i * 6;
-      if (kind === 'swords') {
-        for (let y = 12; y < 40; y++) b.set(x, y, y < 16 ? G[3] : I[y % 9 === 0 ? 5 : 4]);
-        b.line(x - 2, 16, x + 2, 16, G[2]);
-      } else if (kind === 'spears') {
-        for (let y = 2; y < F - 2; y++) b.set(x, y, y < 8 ? I[5] : Tb[4]);
-        b.set(x - 1, 6, I[4]);
-        b.set(x + 1, 6, I[4]);
-        b.set(x, 9, G[3]);
-      } else {
-        for (let y = 6; y < 44; y++) {
-          const t = (y - 6) / 38, bow = Math.round(Math.sin(t * Math.PI) * 3);
-          b.set(x + bow, y, Tb[5]);
-          b.set(x - 1, y, C('#e8e0c8'));
-        }
-        b.set(x + 3, 25, G[3]);
-      }
-    }
-    b.outline((c) => Color.darkenInt(c, 0.45));
-    return b.toCanvas();
-  }
-
   /** The castle at the end of the town (CASTLE: where its door is). */
   function castleArt() {
     const b = new PixelBuffer(CASTLE.w, CASTLE.h), F = CASTLE.floor, S = GA().STONE, G = GA().GOLD, rng = new Utils.Random(808);
@@ -531,166 +497,48 @@
     return b.toCanvas();
   }
 
-  // --- indoors -----------------------------------------------------------------------------------------
+  // --- the training grounds' gate -----------------------------------------------------------------------
 
-  // the hall: its floor, the doors (in from the district at the left, out to the training grounds at the right)
-  const HALL = { w: 960, floor: 300, inDoor: 70, outDoor: 900 };
-
-  /** The castle's hall. */
-  function hallArt() {
-    const b = new PixelBuffer(HALL.w, H), F = HALL.floor, S = MARBLE, G = GA().GOLD, rng = new Utils.Random(5150);
-    for (let y = 0; y < F; y++) for (let x = 0; x < HALL.w; x++) b.set(x, y, shade(STONEWARM, 0.35 + (y / F) * 0.2 + (FA().noise2(x * 0.05, y * 0.05, 3) - 0.5) * 0.08, x, y));
-    GA().masonry(b, 0, 30, HALL.w, F - 30, () => 0.62, 909, 14, F);
-    // tall windows between the pillars: the light through them
-    for (let wx = 140; wx < HALL.w - 100; wx += 160) {
-      for (let y = 40; y < 200; y++) for (let x = wx - 18; x <= wx + 18; x++) {
-        const u = x - wx, v = y - 40;
-        if (v < 18 - Math.sqrt(Math.max(0, 324 - u * u))) continue;
-        const edge = Math.abs(u) > 15 || v < 21 - Math.sqrt(Math.max(0, 324 - u * u));
-        b.set(x, y, edge ? S[5] : K().LIT[(Math.abs(u) % 7 === 0 || (v - 20) % 22 === 0) ? 1 : v < 60 ? 4 : 3]);
-      }
-    }
-    // pillars: white marble, gold at the top and the foot
-    for (let px = 60; px < HALL.w; px += 160) {
-      for (let y = 30; y < F; y++) for (let x = px - 12; x <= px + 12; x++) {
-        const u = (x - px + 12.5) / 25;
-        let l = GA().roundLit(u) * 0.9 + 0.08;
-        if (y < 46 || y > F - 16) l += 0.05;
-        if ((x - px + 30) % 6 === 0 && y > 46 && y < F - 16) l -= 0.12; // (fluting)
-        b.set(x, y, y < 46 || y > F - 16 ? shade(G, l, x, y) : shade(S, l, x, y));
-      }
-    }
-    // banners between them
-    for (let bx = 140; bx < HALL.w - 100; bx += 160) {
-      for (let y = 206; y < 270; y++) for (let x = bx - 10; x <= bx + 10; x++) {
-        if (y > 260 && Math.abs(x - bx) < (y - 260) * 1.1) continue;
-        b.set(x, y, CARPET[x === bx - 10 ? 0 : x > bx + 6 ? 3 : 2]);
-      }
-      GA().leaf(b, bx, 244, 0, -1, 14, G, 0.4);
-      for (let y = 206; y < 262; y++) {
-        b.set(bx - 9, y, G[2]);
-        b.set(bx + 9, y, G[2]);
-      }
-    }
-    // the floor: marble in squares, light and dark, running off toward you; the carpet down the middle of it
-    for (let y = F; y < H; y++) for (let x = 0; x < HALL.w; x++) {
-      const v = (y - F) / (H - F), sx = Math.floor((x - HALL.w / 2) / (22 * (1 + v * 0.7))), sy = Math.floor(Math.pow(v, 0.8) * 6);
-      let l = (sx + sy) % 2 ? 0.75 : 0.4;
-      l -= v * 0.15;
-      if (y > F + 10 && y < F + 34) l = -1; // (the carpet)
-      if (l < 0) b.set(x, y, y === F + 11 || y === F + 33 ? G[2] : shade(CARPET, 0.5 - (y - F - 10) * 0.015, x, y));
-      else b.set(x, y, shade(S, l + (FA().noise2(x * 0.1, y * 0.2, 5) - 0.5) * 0.12, x, y));
-    }
-    for (let x = 0; x < HALL.w; x++) b.set(x, F, S[5]);
-    // the doors: in at the left, the big one out to the training grounds at the right
-    for (const [dx, big] of [[HALL.inDoor, false], [HALL.outDoor, true]]) {
-      const dw = big ? 44 : 30, dh = big ? 74 : 56;
-      for (let y = F - dh - 6; y < F; y++) for (let x = dx - dw / 2 - 6; x <= dx + dw / 2 + 6; x++) {
-        const u = x - dx, v = y - (F - dh);
-        const arch = (uu, vv) => vv >= dw / 2 - Math.sqrt(Math.max(0, (dw / 2) ** 2 - uu * uu));
-        if (arch(u, v + 6) && Math.abs(u) <= dw / 2 + 6 && !(arch(u, v) && Math.abs(u) <= dw / 2)) b.set(x, y, u > 0 ? S[5] : S[3]);
-        else if (arch(u, v) && Math.abs(u) <= dw / 2) b.set(x, y, GA().WOOD[Math.abs(u) < 1 ? 0 : (x - dx + 60) % 7 === 0 ? 1 : 3 + (u > 0 ? 1 : 0)]);
-      }
-      if (big) for (let y = F - 40; y < F - 6; y++) b.set(dx, y, G[2]);
-    }
-    // chandeliers
-    for (let cx = 220; cx < HALL.w - 100; cx += 320) {
-      for (let y = 0; y < 60; y++) b.set(cx, y, GA().IRON[2]);
-      for (let x = cx - 22; x <= cx + 22; x++) {
-        b.set(x, 62 + Math.round(Math.abs(x - cx) * 0.18), G[3]);
-        b.set(x, 63 + Math.round(Math.abs(x - cx) * 0.18), G[1]);
-      }
-      for (let k = -2; k <= 2; k++) {
-        const x = cx + k * 10, y = 60 + Math.round(Math.abs(k * 10) * 0.18);
-        b.rect(x - 1, y - 6, 2, 6, C('#f4ecd8'));
-        b.set(x, y - 8, K().LIT[4]);
-        b.set(x, y - 7, K().LIT[3]);
-      }
-    }
-    return b.toCanvas();
-  }
-
-  // the training grounds: the floor, the door in from the hall (left), the gate out (right)
-  const GROUNDS = { w: 1440, floor: 300, door: 60, gate: 1350 };
-
-  function groundsArt() {
-    const b = new PixelBuffer(GROUNDS.w, H), F = GROUNDS.floor, S = GA().STONE, G = GA().GOLD, rng = new Utils.Random(6060);
-    // up above: the leaves, the light (it's out in the open, under the trees)
-    const sky = FA().light(W, 200);
-    const d0 = sky.getContext('2d').getImageData(0, 0, W, 200).data;
-    for (let y = 0; y < 200; y++) for (let x = 0; x < GROUNDS.w; x++) {
-      const i = (y * W + (x % W)) * 4;
-      b.set(x, y, Color.toInt(Color.rgbToHex(d0[i], d0[i + 1], d0[i + 2])));
-    }
-    // the castle wall along the back: an arcade along it, banners between its arches
-    const wt = 100;
-    GA().masonry(b, 0, wt, GROUNDS.w, F - wt, () => 0.55, 707, 12, F);
-    for (let m = 0; m < GROUNDS.w; m += 20) for (let y = wt - 12; y < wt; y++) for (let x = m + 2; x < m + 13; x++) b.set(x, y, shade(S, y === wt - 12 ? 0.78 : 0.58, x, y));
-    for (let ax = 180; ax < GROUNDS.w - 160; ax += 120) {
-      for (let y = 150; y < F - 12; y++) for (let x = ax - 30; x <= ax + 30; x++) {
-        const u = x - ax, v = y - 150;
-        if (v < 30 - Math.sqrt(Math.max(0, 900 - u * u))) continue;
-        const edge = Math.abs(u) > 26 || v < 34 - Math.sqrt(Math.max(0, 900 - u * u));
-        b.set(x, y, edge ? S[u > 0 ? 6 : 4] : shade(STONEWARM, 0.12 + (v / 140) * 0.1, x, y));
-      }
-      const bn = K().banner(((ax / 120) | 0) % 2 ? 2 : 3);
-      const d = bn.getContext('2d').getImageData(0, 0, bn.width, bn.height).data;
-      for (let y = 0; y < bn.height; y++) for (let x = 0; x < bn.width; x++) {
-        const i = (y * bn.width + x) * 4;
-        if (d[i + 3] > 0) b.set(ax + 50 + x, 118 + y, Color.toInt(Color.rgbToHex(d[i], d[i + 1], d[i + 2])));
-      }
-    }
-    // the sand
-    for (let y = F; y < H; y++) for (let x = 0; x < GROUNDS.w; x++) {
-      const v = (y - F) / (H - F);
-      b.set(x, y, shade(K().SAND, 0.62 - v * 0.2 + (FA().noise2(x * 0.08, y * 0.3, 4) - 0.5) * 0.25 + (rng.next() - 0.5) * 0.1, x, y));
-    }
-    for (let x = 0; x < GROUNDS.w; x++) b.set(x, F, K().SAND[1]);
-    // a ring marked out in the sand, in the middle
-    for (let x = 520; x < 860; x++) {
-      const t = (x - 520) / 340, y = Math.round(F + 22 + Math.sin(t * Math.PI) * 18);
-      b.set(x, y, K().SAND[4]);
-      b.set(x, 2 * (F + 22) - y + 8, K().SAND[1]);
-    }
-    // the door in from the hall (left)
-    const dx = GROUNDS.door;
-    for (let y = F - 80; y < F; y++) for (let x = dx - 28; x <= dx + 28; x++) {
-      const u = x - dx, v = y - (F - 74);
-      if (v < 22 - Math.sqrt(Math.max(0, 484 - u * u)) - 6) continue;
-      b.set(x, y, Math.abs(u) > 22 || v < 22 - Math.sqrt(Math.max(0, 484 - u * u)) ? S[u > 0 ? 6 : 4] : C('#0e0b0a'));
-    }
-    // the outer wall at the right end (the gate's drawn on its own: backGate)
-    GA().masonry(b, GROUNDS.gate + 40, 60, GROUNDS.w - GROUNDS.gate - 40, F - 60, () => 0.5, 717, 12, F);
-    GA().masonry(b, GROUNDS.gate - 70, 140, 30, F - 140, () => 0.5, 719, 12, F);
-    for (let y = 60; y < F; y++) b.set(GROUNDS.gate + 40, y, S[1]);
-    // through where the gate is: the forest
-    for (let y = 140; y < F; y++) for (let x = GROUNDS.gate - 40; x < GROUNDS.gate + 40; x++) b.set(x, y, shade(FA().LEAF.map(C), 0.3 + (y / F) * 0.3 + (FA().noise2(x * 0.2, y * 0.2, 9) - 0.5) * 0.5, x, y));
-    return b.toCanvas();
-  }
-
-  /** The gate out of the training grounds: iron bars, leaves on spikes along the top, gold on it; in a stone arch. */
+  /**
+   * The gate out of the training grounds: two leaves of iron bars, far enough apart to see who's on the other side of
+   * them, a twist in every other one, rings between the rails along the top, scrolls of gold along the bottom, the
+   * kingdom's leaf where they meet; leaves on spikes along the top.
+   */
   function backGateArt() {
-    const w = 84, h = 76, b = new PixelBuffer(w, h), F = h - 1, I = GA().IRON, G = GA().GOLD;
-    for (let x = 4; x < w - 4; x += 8) {
-      for (let y = 14; y < F; y++) b.set(x, y, I[x % 16 === 4 ? 3 : 2]);
-      for (let y = 14; y < F; y++) b.set(x + 1, y, I[4]);
-      GA().leaf(b, x + 0.5, 14, 0, -1, 8, G, 0.36);
+    const w = 84, h = 76, b = new PixelBuffer(w, h), F = h - 1, I = GA().IRON, G = GA().GOLD, mid = 42, RAIL = [20, 28, F - 14, F - 5];
+    for (let x = 6, i = 0; x < w - 5; x += 6, i++) {
+      if (Math.abs(x + 0.5 - mid) < 3) continue;
+      const top = i % 2 ? 15 : 12, whole = Math.abs(x + 0.5 - mid) % 12 < 1; // (every other one goes all the way down)
+      for (let y = top; y < F - 3; y++) {
+        if (!whole && y > RAIL[1] && y < RAIL[2]) continue;
+        const twist = whole && y > 33 && y < 52;
+        b.set(x, y, twist ? I[y % 4 < 2 ? 1 : 4] : I[2]);
+        b.set(x + 1, y, twist ? I[y % 4 < 2 ? 4 : 5] : I[4]);
+      }
+      GA().leaf(b, x + 0.5, top + 1, 0, -1, i % 2 ? 9 : 11, G, 0.34);
+      if (whole) for (const y of [32, 33, 52, 53]) for (let k = 0; k < 2; k++) b.set(x + k, y, G[y % 2 ? 2 : 4]);
+      else b.set(x, RAIL[1] + 2, G[4]), b.set(x + 1, RAIL[1] + 2, G[2]), b.set(x, RAIL[1] + 3, G[3]);
     }
-    for (const y of [22, 50, F - 4]) for (let x = 2; x < w - 2; x++) {
-      b.set(x, y, I[4]);
-      b.set(x, y + 1, I[2]);
+    for (const y of RAIL) for (let x = 2; x < w - 2; x++) for (let k = 0; k < 2; k++) b.set(x, y + k, I[k ? 1 : 5]);
+    for (let x = 9; x < w - 6; x += 6) if (Math.abs(x + 0.5 - mid) > 4) for (let a = 0; a < TAU; a += 0.6) b.set(Math.round(x + 0.5 + Math.cos(a) * 1.7), Math.round(25 + Math.sin(a) * 1.7), G[a > Math.PI ? 4 : 2]);
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { // (the scrolls)
+      const cx = mid + s * (10 + i * 12), cy = RAIL[2] + 5.5;
+      for (let a = 0; a < TAU * 1.2; a += 0.12) {
+        const r = 3.6 - a * 0.4;
+        b.set(Math.round(cx + s * Math.cos(a) * r * 1.3), Math.round(cy - Math.sin(a) * r), G[Math.sin(a) > 0 ? 4 : 2]);
+      }
     }
-    // a curl of gold in the middle
-    GA().curve(b, [[w / 2 - 12, 40], [w / 2 - 4, 32], [w / 2, 38], [w / 2 + 4, 32], [w / 2 + 12, 40]], G[3], 1);
-    GA().leaf(b, w / 2, 46, 0, -1, 9, G, 0.4);
-    b.outline((c) => Color.darkenInt(c, 0.45));
-    return b.toCanvas();
-  }
-
-  /** A stand of benches (the training grounds': for watching). */
-  function standArt() {
-    const b = new PixelBuffer(90, 40), F = 39, Tb = K().TIMBER;
-    for (let k = 0; k < 3; k++) for (let x = k * 10; x < 90 - k * 4; x++) for (let y = F - 12 - k * 12; y < F - k * 12; y++) b.set(x, y, Tb[y === F - 12 - k * 12 ? 5 : (x % 18 === 0) ? 1 : 3]);
+    for (const [x0, top] of [[1, 8], [mid - 2, 8], [w - 4, 8]]) { // (the posts)
+      for (let y = top; y < F; y++) for (let k = 0; k < 4; k++) b.set(x0 + k, y, I[[1, 3, 5, 2][k]]);
+      for (const y of [top, top + 1]) for (let k = -1; k < 5; k++) b.set(x0 + k, y, G[y === top ? 5 : 2]);
+      b.ellipse(x0 + 2, top - 3, 2.6, 2.6, G[3]);
+      b.set(x0 + 2, top - 4, G[5]);
+    }
+    for (let y = -9; y <= 9; y++) for (let x = -8; x <= 8; x++) { // (the leaf, on a plate, across both of them)
+      const d = Math.hypot(x / 8, y / 9);
+      if (d <= 1) b.set(mid + x, 38 + y, d > 0.8 ? G[x > 0 ? 4 : 2] : I[1]);
+    }
+    GA().leaf(b, mid, 45, 0, -1, 14, G, 0.36);
     b.outline((c) => Color.darkenInt(c, 0.45));
     return b.toCanvas();
   }
@@ -703,91 +551,14 @@
     return b.toCanvas();
   }
 
-  // --- the view from the top of the gate ---------------------------------------------------------------
-
-  /** The kingdom from the top of the gate (W x H). */
-  function panoramaArt() {
-    const b = new PixelBuffer(W, H), rng = new Utils.Random(1234);
-    const blitTint = (canvas, x0, y0, k, sx = 0, sw = canvas.width) => {
-      const d = canvas.getContext('2d').getImageData(sx, 0, sw, canvas.height).data, seen = new Map(); // (a few dozen colours, over and over)
-      for (let y = 0; y < canvas.height; y++) for (let x = 0; x < sw; x++) {
-        const i = (y * sw + x) * 4;
-        if (d[i + 3] === 0) continue;
-        const rgb = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
-        let c = seen.get(rgb);
-        if (c === undefined) {
-          const hex = Color.rgbToHex(d[i], d[i + 1], d[i + 2]);
-          seen.set(rgb, (c = C(k > 0 ? Color.mix(hex, HAZE, k) : hex)));
-        }
-        b.set(x0 + x, y0 + y, c);
-      }
-    };
-    // the light, the great trees going up through the city into their leaves
-    blitTint(FA().light(W, H), 0, 0, 0);
-    blitTint(FA().trunks({ h: 300, base: 280, seed: 44, w: [22, 40], gap: [120, 260], haze: 0.5, glare: 0.7, branches: 0.5, under: 8, fill: '#9acb78' }) /* (under: never 0 - its undergrowth would never end) */, 0, 0, 0, 0, W);
-    blitTint(FA().canopy({ h: 90, seed: 17, haze: 0.3, holes: 0.3, size: 20, sky: 60 }), 0, 0, 0, 0, W);
-    // the city: far, then nearer, then the rooftops right under you
-    const { heights: old, skyline: towers, castle: keep } = NT.KingdomViews; // (the street's own: made the once)
-    blitTint(old(150), 0, 52, 0.12, 250, W);
-    blitTint(towers(170), 0, 70, 0.15, 300, W);
-    const castle = keep();
-    // (the castle, far off: every other pixel of it, hazed - a smaller one)
-    const cw = castle.width, ch = castle.height, cd = castle.getContext('2d').getImageData(0, 0, cw, ch).data;
-    for (let y = 0; y < ch; y += 2) for (let x = 0; x < cw; x += 2) {
-      const i = (y * cw + x) * 4;
-      if (cd[i + 3] === 0) continue;
-      b.set(300 + x / 2, 70 + y / 2, C(Color.mix(Color.rgbToHex(cd[i], cd[i + 1], cd[i + 2]), HAZE, 0.3)));
-    }
-    blitTint(roofs(110, 3), 0, 190, 0.18, 0, W);
-    blitTint(roofs(130, 5), 0, 214, 0.05, 200, W);
-    // the market, a splash of awnings
-    for (let i = 0; i < 9; i++) {
-      const s = K().stall(K().STALLS[i % 6]), x = 120 + i * 38 + rng.int(-6, 6);
-      blitTint(s, x, 268 + (i % 2) * 6, 0, 0, s.width);
-    }
-    blitTint(roofs(90, 9), 0, 290, 0, 400, W);
-    // smoke from chimneys
-    for (let i = 0; i < 6; i++) {
-      const x = rng.int(40, W - 40), y = rng.int(200, 250);
-      for (let k = 0; k < 30; k++) b.set(Math.round(x + Math.sin(k * 0.3) * 2 + k * 0.3), y - k, C(Color.mix('#c8ccc0', HAZE, k / 30)));
-    }
-    // light coming down
-    return b.toCanvas();
-  }
-
-  /** The top of the gate, along the bottom of the view from up there: its rail, its gold leaves on their spikes. */
-  function railArt() {
-    const b = new PixelBuffer(W, 80), I = GA().IRON, G = GA().GOLD;
-    for (let x = 0; x < W; x++) for (let y = 48; y < 80; y++) b.set(x, y, y === 48 ? I[4] : y === 49 ? G[3] : y === 50 ? G[1] : y > 76 ? I[0] : I[2 + (PixelBuffer.bayer(x, y) > 0.7 ? 1 : 0)]);
-    for (let x = 14; x < W; x += 13) GA().stud(b, x, 62);
-    for (let x = 10; x < W; x += 36) {
-      for (let y = 22; y < 48; y++) {
-        b.set(x, y, I[2]);
-        b.set(x + 1, y, I[4]);
-        b.set(x + 2, y, I[3]);
-      }
-      GA().leaf(b, x + 1, 22, 0, -1, 16, G, 0.34);
-    }
-    b.outline((c) => Color.darkenInt(c, 0.45));
-    return b.toCanvas();
-  }
-
   NT.KingdomViews = {
-    CASTLE, HALL, GROUNDS, MARBLE, CARPET,
+    CASTLE, MARBLE,
     heights: (h) => kept('heights' + h, () => heights(h)),
     skyline: (h) => kept('skyline' + h, () => skyline(h)),
     roofs: (h, s) => kept('roofs' + h + '.' + s, () => roofs(h, s)),
     castle: () => kept('castle', castleArt),
     arch: () => kept('arch', archArt),
-    hall: () => kept('hall', hallArt),
-    grounds: () => kept('grounds', groundsArt),
     backGate: () => kept('backGate', backGateArt),
-    dummy: (s) => kept('dummy' + s, () => dummyArt(s)),
-    target: () => kept('target', targetArt),
-    rack: (k) => kept('rack' + k, () => rackArt(k)),
-    stand: () => kept('stand', standArt),
     bit: (n) => kept('bit' + (n % 8), () => bitArt(n % 8)),
-    panorama: () => kept('panorama', panoramaArt),
-    rail: () => kept('rail', railArt),
   };
 })(window.NT);

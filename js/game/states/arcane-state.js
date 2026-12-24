@@ -18,7 +18,7 @@
  *                  health won't come back on its own); at 100% the barrier breaks, and the radiation gets you
  *                  properly, fast. Keep out of a fight a few seconds and it knits itself back together (that costs
  *                  mana). Or hold [interact] to make it again from scratch: 40 mana, and you have to stand still
- *                  while you do it (a hit spoils it). Knocked out, you come round with it made again
+ *                  while you do it (a hit spoils it). Die, and you come round with it made again
  *   things         turn up as you go (js/game/play/arcane-foes.js): one of each to start with, then any of them.
  *                  Mites go for the barrier itself (bubbleAt: where it is, if it's there to get at; gnaw: them eating
  *                  it), and a remade barrier throws them off. tellOnce: a tip, the first time something needs one
@@ -56,7 +56,6 @@
     id: 'a', seed: 7341, from: AR.BARRIER_AT + 460, gap: [380, 640], types: FOES.TYPES, first: FOES.FIRST, lot: FOES.LOT, twos: FOES.TWOS,
     keep: [[AR.RATTLE_AT - 420, AR.RATTLE_AT + 420]], // (nothing in the way of the rattle)
   });
-  const KO_LINES = ['you lie on the rock a while, fizzing gently. the barrier puts itself back together round you. mostly.', 'when you come round you\'re glowing faintly. that can\'t be good. the barrier\'s back up, at least.'];
   const CRACKS = 8; // how many cracks it can have (the meter at 100: all of them)
   const BUBBLE = 23; // how far out it is from the middle of you (px)
 
@@ -689,7 +688,7 @@
       v.number(p.x, p.y - 40, amount, false).color = '#e08cff';
       for (let k = 0; k < 5; k++) v.particles.spawn({ x: p.x + rand(-6, 6), y: p.y - rand(4, 30), vx: rand(-10, 10), vy: -rand(20, 50), life: rand(0.4, 0.8), colors: ['#ffffff', '#e08cff', '#8a3ad0'], size: 1, layer: 1 });
       this.game.audio.play(this.broken ? 'radBurn' : 'radTick');
-      if (p.hp <= 0) p.knockOut();
+      if (p.hp <= 0) p.knockOut({ by: 'radiation' });
     }
 
     /** No health coming back on its own while the radiation's getting in. */
@@ -851,22 +850,16 @@
       return 'hold [' + NT.Keybinds.label(this.game.keybinds.get('interact')[0]) + '] to remake the barrier';
     }
 
-    /** Down on the rock: you come round where you fell, the barrier made again, and whatever it was has gone. */
-    onKnockOut() {
-      const g = this.game, p = this.player, self = this;
+    onDeath() {
       this.cancelRecast();
-      g.toasts.show(pick(KO_LINES), { duration: 3.5 });
-      g.scripts.start((function* () {
-        yield 1.1;
-        g.fadeColor = '#000000';
-        const out = g.tweens.to(g, { fade: 1 }, 0.5, { ease: Ease.inQuad });
-        yield () => out.done;
-        self.clearOut();
-        self.camX = p.x - W / 2;
-        self.mend(true);
-        yield 0.5;
-        g.tweens.to(g, { fade: 0 }, 0.7, { ease: Ease.outQuad });
-      })());
+    }
+
+    /** Down on the rock: you come round where you fell, the barrier made again, and whatever it was has gone. */
+    comeRound() {
+      this.clearOut();
+      this.player.body.y = this.level.floor;
+      this.camX = this.player.x - W / 2;
+      this.mend(true);
     }
 
     /** Everything out here gone (it turns up again as you go on). */

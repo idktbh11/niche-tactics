@@ -31,7 +31,7 @@
   // off it likes to stay ([closest, furthest])
   const KINDS = {
     club: { hp: 58, xp: 40, walk: 54, run: 98, reach: 28, wind: 0.42, dmg: 10, kb: 170 },
-    spear: { hp: 50, xp: 40, walk: 50, run: 90, reach: 48, keep: [32, 46], wind: 0.36, dmg: 9, kb: 130 },
+    spear: { hp: 50, xp: 40, walk: 50, run: 90, reach: 48, keep: [30, 40], wind: 0.36, dmg: 9, kb: 130 },
     thrower: { hp: 40, xp: 35, walk: 50, run: 96, keep: [100, 160], range: 270, dmg: 6 },
   };
   const BARKS = {

@@ -33,6 +33,7 @@
   <script src="js/gfx/camera.js"></script>
   <script src="js/gfx/particles.js"></script>
   <script src="js/gfx/lighting.js"></script>
+  <script src="js/gfx/impact.js"></script>
   <script src="js/gfx/transitions.js"></script>
   <script src="js/gfx/shockwaves.js"></script>
   <script src="js/gfx/relief.js"></script>
@@ -46,9 +47,12 @@
   <script src="js/data/frost-scene.js"></script>
   <script src="js/data/forest-scene.js"></script>
   <script src="js/data/kingdom-scene.js"></script>
+  <script src="js/data/princess-scene.js"></script>
   <script src="js/data/arcane-scene.js"></script>
   <script src="js/data/draxal-scene.js"></script>
   <script src="js/data/vuka-scene.js"></script>
+  <script src="js/data/song-levels.js"></script>
+  <script src="js/data/death-lines.js"></script>
 
   <!-- systems -->
   <script src="js/systems/settings.js"></script>
@@ -79,6 +83,7 @@
   <script src="js/art/weapons.js"></script>
   <script src="js/art/hero-anims.js"></script>
   <script src="js/art/hero-rig.js"></script>
+  <script src="js/art/death-art.js"></script>
   <script src="js/art/hero-back.js"></script>
   <script src="js/art/guard-anims.js"></script>
   <script src="js/art/facility-art.js"></script>
@@ -92,10 +97,21 @@
   <script src="js/art/vuka-art.js"></script>
   <script src="js/art/cell-art.js"></script>
   <script src="js/art/elves/guards.js"></script>
+  <script src="js/art/elves/cuffs.js"></script>
   <script src="js/art/elves/civilians.js"></script>
   <script src="js/art/elves/guard-portraits.js"></script>
+  <script src="js/art/elves/princesses.js"></script>
+  <script src="js/art/elves/face-kit.js"></script>
+  <script src="js/art/elves/princess-portraits.js"></script>
+  <script src="js/art/spies.js"></script>
+  <script src="js/art/spy-portraits.js"></script>
+  <script src="js/art/elves/princess-film.js"></script>
+  <script src="js/art/spy-film.js"></script>
   <script src="js/art/gate-art.js"></script>
   <script src="js/art/kingdom-art.js"></script>
+  <script src="js/art/castle-hall.js"></script>
+  <script src="js/art/castle-grounds.js"></script>
+  <script src="js/art/castle-view.js"></script>
   <script src="js/art/kingdom-views.js"></script>
   <script src="js/art/kingdom-town.js"></script>
   <script src="js/art/kingdom-green.js"></script>
@@ -104,8 +120,12 @@
   <script src="js/art/desert-foes.js"></script>
   <script src="js/art/frost-foes.js"></script>
   <script src="js/art/forest-foes.js"></script>
+  <script src="js/art/gloom-art.js"></script>
   <script src="js/art/arcane-foes.js"></script>
   <script src="js/art/cave-foes.js"></script>
+  <script src="js/art/record-art.js"></script>
+  <script src="js/art/record-room-art.js"></script>
+  <script src="js/art/record-room-bits.js"></script>
 
   <!-- world -->
   <script src="js/world/actor.js"></script>
@@ -117,6 +137,7 @@
   <script src="js/world/scenes/village.js"></script>
   <script src="js/world/underground.js"></script>
   <script src="js/world/foreman.js"></script>
+  <script src="js/world/record-room.js"></script>
 
   <!-- ui -->
   <script src="js/ui/theme.js"></script>
@@ -142,6 +163,7 @@
   <script src="js/ui/screens/inventory-screen.js"></script>
   <script src="js/ui/screens/skill-tree-screen.js"></script>
   <script src="js/ui/screens/admin-screen.js"></script>
+  <script src="js/ui/screens/death-screen.js"></script>
 
   <!-- gameplay -->
   <script src="js/game/play/physics.js"></script>
@@ -150,6 +172,7 @@
   <script src="js/game/play/kits.js"></script>
   <script src="js/game/play/abilities.js"></script>
   <script src="js/game/play/player.js"></script>
+  <script src="js/game/play/death.js"></script>
   <script src="js/game/play/dummy.js"></script>
   <script src="js/game/play/enemies.js"></script>
   <script src="js/game/play/projectiles.js"></script>
@@ -161,16 +184,24 @@
   <script src="js/game/play/desert-end.js"></script>
   <script src="js/game/play/frost.js"></script>
   <script src="js/game/play/frost-foes.js"></script>
+  <script src="js/game/play/soul-scene.js"></script>
   <script src="js/game/play/frost-end.js"></script>
   <script src="js/game/play/frost-soul.js"></script>
   <script src="js/game/play/cave.js"></script>
   <script src="js/game/play/cave-foes.js"></script>
   <script src="js/game/play/forest.js"></script>
   <script src="js/game/play/forest-foes.js"></script>
+  <script src="js/game/play/spy-foes.js"></script>
   <script src="js/game/play/forest-gate.js"></script>
   <script src="js/game/play/elves.js"></script>
   <script src="js/game/play/kingdom-street.js"></script>
+  <script src="js/game/play/castle.js"></script>
   <script src="js/game/play/kingdom.js"></script>
+  <script src="js/game/play/dark-forest.js"></script>
+  <script src="js/game/play/backwoods.js"></script>
+  <script src="js/game/play/forest-soul.js"></script>
+  <script src="js/game/play/ambush.js"></script>
+  <script src="js/game/play/companion.js"></script>
   <script src="js/game/play/arcane.js"></script>
   <script src="js/game/play/arcane-foes.js"></script>
   <script src="js/game/play/entities.js"></script>
@@ -182,14 +213,17 @@
   <script src="js/game/states/slots-state.js"></script>
   <script src="js/game/states/class-state.js"></script>
   <script src="js/game/states/reveal-state.js"></script>
+  <script src="js/game/states/ost-state.js"></script>
   <script src="js/game/states/play-state.js"></script>
   <script src="js/game/states/koa-state.js"></script>
   <script src="js/game/states/biome-state.js"></script>
   <script src="js/game/states/desert-state.js"></script>
   <script src="js/game/states/frost-state.js"></script>
   <script src="js/game/states/cave-state.js"></script>
+  <script src="js/game/states/woods-state.js"></script>
   <script src="js/game/states/forest-state.js"></script>
   <script src="js/game/states/kingdom-state.js"></script>
+  <script src="js/game/states/backwoods-state.js"></script>
   <script src="js/game/states/arcane-state.js"></script>
   <script src="js/game/states/barn-state.js"></script>
   <script src="js/game/states/cell-state.js"></script>
@@ -199,6 +233,8 @@
   <script src="js/game/films/film-kit.js"></script>
   <script src="js/game/films/cell-film.js"></script>
   <script src="js/game/films/barn-film.js"></script>
+  <script src="js/game/films/gate-film.js"></script>
+  <script src="js/game/films/commotion-film.js"></script>
   <script src="js/game/game.js"></script>
   <script src="js/main.js"></script>
 </body>

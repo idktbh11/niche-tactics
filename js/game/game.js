@@ -84,6 +84,7 @@
         .add('slots', new NT.SlotsState(this))
         .add('classes', new NT.ClassSelectState(this))
         .add('reveal', new NT.RevealState(this))
+        .add('ost', new NT.OstState(this))
         .add('play', new NT.PlayState(this))
         .add('koa', new NT.KoaState(this))
         .add('desert', new NT.DesertState(this))
@@ -91,6 +92,7 @@
         .add('cave', new NT.CaveState(this))
         .add('forest', new NT.ForestState(this))
         .add('kingdom', new NT.KingdomState(this))
+        .add('backwoods', new NT.BackwoodsState(this))
         .add('arcane', new NT.ArcaneState(this))
         .add('barn', new NT.BarnState(this))
         .add('cell', new NT.CellState(this))
@@ -125,16 +127,17 @@
     bindInput() {
       const ev = this.input.events;
       ev.on('gesture', () => this.audio.unlock());
-      ev.on('pointermove', (x, y) => this.states.current && this.states.current.pointerMove(x, y));
+      // (all of it goes to the state that's on - or, while you're dying, to that)
+      ev.on('pointermove', (x, y) => this.states.current && this.front.pointerMove(x, y));
       ev.on('pointerdown', (x, y, button) => {
-        if (button === 0 && this.states.current) this.states.current.pointerDown(x, y);
+        if (button === 0 && this.states.current) this.front.pointerDown(x, y);
       });
       ev.on('pointerup', (x, y, button) => {
-        if (button === 0 && this.states.current) this.states.current.pointerUp(x, y);
+        if (button === 0 && this.states.current) this.front.pointerUp(x, y);
       });
-      ev.on('keydown', (code) => this.states.current && this.states.current.key(code));
-      ev.on('wheel', (d) => this.states.current && this.states.current.wheel(d));
-      ev.on('text', (chars) => this.states.current && this.states.current.text && this.states.current.text(chars));
+      ev.on('keydown', (code) => this.states.current && (this.dying || this.states.current).key(code));
+      ev.on('wheel', (d) => this.states.current && this.front.wheel(d));
+      ev.on('text', (chars) => this.states.current && this.front.text && this.front.text(chars));
       ev.on('pointerleave', () => {
         if (this.scene) this.scene.pointerMove(-999, -999);
       });
@@ -145,6 +148,11 @@
     /** PLAY: the menu slides away into the save slots. */
     startPlay() {
       if (this.states.is('menu')) this.states.change('slots', { fromMenu: true });
+    }
+
+    /** "ost", typed on the menu: every song in the game, on repeat (js/game/states/ost-state.js). */
+    openRecordRoom() {
+      if (this.states.is('menu')) this.states.change('ost');
     }
 
     openSettings() {
@@ -210,13 +218,27 @@
 
     // --- loop ---------------------------------------------------------------------------
 
+    /** Dying, are you? (js/game/play/death.js: it has a say in all of this till you're back on your feet.) */
+    get dying() {
+      const d = this.states.current && this.states.current.death;
+      return d && d.on ? d : null;
+    }
+
+    /** What's in front of you: the state that's on, or dying in it. */
+    get front() {
+      const d = this.dying;
+      return d && d.showing ? d : this.states.current;
+    }
+
     /** One step of everything. (If one of them breaks, the rest still get theirs - then it's thrown on: see broke().) */
     update(dt) {
       this.time += dt;
       let error = null;
-      for (const part of [this.tweens, this.scripts, this.states, this.camera, this.audio, this.toasts, this.screens]) {
+      for (const part of [this.dying, this.tweens, this.scripts, this.states, this.camera, this.audio, this.toasts, this.screens]) {
+        const t = part === this.states && this.dying ? dt * this.dying.speed : dt; // (the world slows down for it, and stops)
+        if (!part || t <= 0) continue;
         try {
-          part.update(dt);
+          part.update(t);
         } catch (err) {
           error = error || err;
         }
@@ -252,12 +274,12 @@
       r.beginFrame();
       const world = r.world.ctx;
       const ui = r.ui.ctx;
-      const state = this.states.current;
+      const state = this.front;
       world.fillStyle = '#000000';
       world.fillRect(0, 0, cfg.width, cfg.height);
       state.renderWorld(world);
       state.renderUI(ui);
-      this.toasts.render(ui);
+      if (state === this.states.current) this.toasts.render(ui);
       if (this.fade > 0) NT.Transitions.ditherFade(ui, this.fade, this.fadeColor);
       if (this.showFps) NT.Fonts.small.draw(ui, this.loop.fps + ' fps', 4, 4, { color: '#7ad070', shadow: '#000000' });
       r.present((ctx, view) => {

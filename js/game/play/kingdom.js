@@ -1,6 +1,7 @@
 /*
  * The elven kingdom, as a place you go about in (js/game/states/kingdom-state.js runs it): where everything is, and
- * everything you see. Painted with js/art/kingdom-art.js, js/art/kingdom-views.js and js/art/gate-art.js.
+ * everything you see. Painted with js/art/kingdom-art.js, js/art/kingdom-views.js, js/art/gate-art.js and, inside the
+ * castle and behind it, js/art/castle-hall.js and js/art/castle-grounds.js.
  *
  *   the town     one long street, left to right (AT): the gate behind you (its inside, barred), a quiet lane, the
  *                guards' street, the arch into the market, the market (stalls, the fountain, people everywhere),
@@ -15,13 +16,13 @@
  *                that's up in the trees, the grass behind the houses and the gardens, signs and washing lines and
  *                pots by the doors, the gutter and the pigeons, sunbeams, lanterns, smoke - is its street
  *                (js/game/play/kingdom-street.js), drawn in amongst these layers
- *   the hall     the castle's: marble, in from the district at the left, out to the training grounds at the right
- *   the grounds  sand, the castle wall's arcade, racks and dummies and targets; the door in from the hall (door:
- *                'shut', 'bolted', 'broken'), the iron gate out at the far end
- *   outside      the forest, just over that gate (the greenever forest's own painting: js/game/play/forest.js): the
- *                kingdom's wall across the left end of it, the gate in it
+ *   the hall     the castle's: in from the district at the left, out to the training grounds at the right
+ *   the grounds  the training grounds, out behind the castle: the door in from the hall (door: 'shut', 'bolted',
+ *                'broken'), the iron gate out at the far end. What's stood about in these two, and everything in them
+ *                that moves, is js/game/play/castle.js (castle)
+ *                (Over that gate it's the forest again, and somewhere else: js/game/play/backwoods.js)
  *
- * setArea(area) moves you between them (the bounds, the floor, the camera's). Everything's laid out once.
+ * setArea(area) moves you between them (the bounds you can go in, the camera's). Everything's laid out once.
  */
 (function (NT) {
   'use strict';
@@ -36,10 +37,8 @@
   // along the street (x): the gate's seam (behind you), where you come down off it, where the houses start, where you
   // see the guards from (and where they're talking), the arch into the market, the market, its far end, the castle
   const AT = { gate: 120, land: 170, rows: 320, guards: 560, talk: 1180, arch: 2720, crowd: 2830, quiet: 4700, castle: 5040 };
-  const CASTLE = NT.KingdomViews.CASTLE, HALL = NT.KingdomViews.HALL, GROUNDS = NT.KingdomViews.GROUNDS;
+  const CASTLE = NT.KingdomViews.CASTLE, HALL = NT.CastleHall.HALL, GROUNDS = NT.CastleGrounds.GROUNDS;
   AT.door = AT.castle + CASTLE.door.x; // (the castle's)
-  // outside, over the back gate: the forest's floor; the kingdom's wall, across the left; where its gate is
-  const OUT = { floor: 274, wall: 170, gate: 92, land: 150, cam: 30000 };
   const ROW_SEEDS = [3, 8, 1, 12, 5, 10, 0, 7, 13, 2, 9, 4, 11, 6];
   // places along the rows with no house in them, but a garden, and the grass going away behind it (which place, counting
   // from the gate; what's in it: js/game/play/kingdom-street.js) - two in the guards' street, one behind the fountain
@@ -106,8 +105,8 @@
       this.particles = new NT.ParticleSystem(200);
       this.door = 'shut'; // the grounds' door, in from the hall
       this.doorShake = 0; // (it's being hit)
-      this.wild = null; // the forest outside (made when you get out there)
       this.street = new NT.KingdomStreet(this); // (everything in the town that's only to look at)
+      this.castle = new NT.KingdomCastle(this); // (and in the castle's hall, and its training grounds)
       this.setArea('town');
     }
 
@@ -115,21 +114,14 @@
       return this.game.quality;
     }
 
-    /** Into another part of it: the bounds you can go in, the floor, the camera's bounds. */
+    /** Into another part of it: the bounds you can go in, the camera's. */
     setArea(area) {
       this.area = area;
       let b;
       if (area === 'hall') b = [36, HALL.w - 36, 0, HALL.w - W];
       else if (area === 'grounds') b = [GROUNDS.door - 30, GROUNDS.gate - 52, 0, GROUNDS.w - W];
-      else if (area === 'outside') b = [OUT.gate - 10, W - 40, 0, 0];
       else b = [AT.gate - 92, AT.door + 6, AT.gate - 196, AT.castle + CASTLE.w - W];
       [this.minX, this.maxX, this.camMin, this.camMax] = b;
-      this.floor = area === 'outside' ? OUT.floor : FLOOR;
-      this.solids[0].y = this.floor;
-      if (area === 'outside' && !this.wild) {
-        this.wild = new NT.Forest(this.game);
-        this.wild.walled = false; // (its own wall's drawn here, close up)
-      }
     }
 
     /** Where the camera goes, for you at x. */
@@ -186,8 +178,11 @@
       this.particles.density = this.quality.particleDensity;
       this.particles.update(dt);
       this.doorShake = Math.max(0, this.doorShake - dt * 3);
-      if (this.area === 'outside' && this.wild) this.wild.update(dt, OUT.cam, null);
       if (this.area === 'town') this.street.update(dt, camX, player, this.quality.ambient);
+      else {
+        this.castle.update(dt, camX, player);
+        this.street.time += dt; // (the river's still coming down off the crags, over the grounds' walls)
+      }
       if (this.area !== 'town' || !this.quality.ambient) return;
       // smoke from a chimney or two, pollen in the light
       if (Math.random() < dt * 4) this.particles.spawn({ x: camX + rand(-20, W + 20), y: rand(60, 280), vx: rand(-8, 3), vy: rand(-5, 5), life: rand(4, 7), colors: ['#ffffe0', '#f6f2a0', '#d8e87a'], size: 1, wobble: 5, wobbleSpeed: rand(0.6, 1.4), layer: Math.random() < 0.4 ? 1 : 0 });
@@ -221,9 +216,8 @@
 
     /** Behind you: everything on the far side of the street (and the street). */
     renderBack(ctx, camX, ox, oy) {
-      if (this.area === 'hall') return ctx.drawImage(V().hall(), -camX + ox, oy);
+      if (this.area === 'hall') return this.castle.renderHall(ctx, camX, ox, oy);
       if (this.area === 'grounds') return this.renderGrounds(ctx, camX, ox, oy);
-      if (this.area === 'outside') return this.renderOutsideBack(ctx, ox, oy);
       const B = this.backdrop(), wx = -camX + ox, S = this.street;
       ctx.drawImage(B.light, ox, oy);
       this.wrapped(ctx, B.trunks, 0.12, -40, camX, ox, oy);
@@ -285,8 +279,8 @@
 
     /** In front of you: what you can duck down behind, the arch over the street. */
     renderFront(ctx, camX, ox, oy) {
+      if (this.area === 'hall') return this.castle.renderHallFront(ctx, camX, ox, oy);
       if (this.area === 'grounds') return this.renderGroundsFront(ctx, camX, ox, oy);
-      if (this.area === 'outside') return this.renderOutsideFront(ctx, ox, oy);
       if (this.area !== 'town') return;
       const wx = -camX + ox;
       for (const [kind, x, s] of COVER) {
@@ -363,24 +357,7 @@
 
     renderGrounds(ctx, camX, ox, oy) {
       const wx = -camX + ox;
-      ctx.drawImage(V().grounds(), wx, oy);
-      // round the sand: racks, dummies, targets, a stand for watching from
-      const T = (c, x, y = BACK + 2) => {
-        if (x + wx > W + 60 || x + c.width + wx < -60) return;
-        ctx.drawImage(c, Math.round(x) + wx, y - c.height + oy);
-      };
-      T(V().stand(), 170);
-      T(V().rack('swords'), 300);
-      T(V().rack('spears'), 356);
-      T(V().dummy(0), 470);
-      T(V().dummy(1), 540);
-      T(V().target(), 640);
-      T(V().target(), 700);
-      T(V().dummy(2), 820);
-      T(V().rack('bows'), 900);
-      T(V().stand(), 980);
-      T(V().target(), 1120);
-      T(V().rack('spears'), 1200);
+      this.castle.renderGrounds(ctx, camX, ox, oy);
       this.renderDoor(ctx, wx, oy);
       // the gate out, at the far end
       const g = V().backGate();
@@ -390,7 +367,7 @@
 
     /** The door in from the hall: shut (and bolted, a bar across it), or in pieces. */
     renderDoor(ctx, wx, oy) {
-      const x = GROUNDS.door + wx, F = FLOOR + oy;
+      const x = GROUNDS.door + wx, F = GROUNDS.wall + oy;
       if (this.door === 'broken') {
         // splinters round the frame
         ctx.fillStyle = '#5c3a24';
@@ -412,43 +389,8 @@
     }
 
     renderGroundsFront(ctx, camX, ox, oy) {
+      this.castle.renderGroundsFront(ctx, camX, ox, oy);
       this.particles.render(ctx, ox - Math.round(camX), oy, 1);
-    }
-
-    // --- outside -------------------------------------------------------------------------------------
-
-    /** The forest, and across the left of it the kingdom's wall - the gate in it, what's inside through its bars. */
-    renderOutsideBack(ctx, ox, oy) {
-      const F = this.wild;
-      F.renderBack(ctx, OUT.cam, ox, oy);
-    }
-
-    /** The wall, its gate (after whoever's on the other side of it: renderOutsideGate), the forest in front of you. */
-    renderOutsideWall(ctx, ox, oy) {
-      const wall = GA().wall(), fl = OUT.floor;
-      for (let x = OUT.wall - wall.width; x > -wall.width; x -= wall.width) ctx.drawImage(wall, x + ox, fl + 2 - GA().WALL.floor + oy);
-      // through the gate: the training grounds' sand and arcade, in the shade of the wall
-      const g = V().backGate(), gx = OUT.gate - (g.width >> 1);
-      ctx.drawImage(V().grounds(), 1180, FLOOR - 70, g.width - 8, 70, gx + 4 + ox, fl - 70 + oy, g.width - 8, 70);
-      ctx.fillStyle = NT.Transitions.ditherStyle(ctx, 0.28, '#101410') || 'rgba(16,20,16,0.28)';
-      ctx.fillRect(gx + 4 + ox, fl - 70 + oy, g.width - 8, 70);
-      // the stone round it
-      ctx.fillStyle = '#454b51';
-      ctx.fillRect(gx + ox, fl - 74 + oy, g.width, 4);
-      const t = GA().turret();
-      ctx.drawImage(t, OUT.wall - (t.width >> 1) + ox, fl + 2 - GA().TURRET.floor + oy);
-    }
-
-    /** The gate's bars (over whoever's behind them). */
-    renderOutsideGate(ctx, ox, oy) {
-      const g = V().backGate();
-      ctx.drawImage(g, OUT.gate - (g.width >> 1) + ox, OUT.floor + 1 - g.height + oy);
-    }
-
-    renderOutsideFront(ctx, ox, oy) {
-      const F = this.wild;
-      F.renderFrontRows(ctx, OUT.cam, ox, oy);
-      F.renderOverlay(ctx, OUT.cam, ox, oy);
     }
   }
 
@@ -475,7 +417,6 @@
   Kingdom.FLOOR = FLOOR;
   Kingdom.BACK = BACK;
   Kingdom.AT = AT;
-  Kingdom.OUT = OUT;
   Kingdom.COVER = COVER;
   Kingdom.STALLS = STALLS;
   Kingdom.FOUNTAIN = FOUNTAIN;

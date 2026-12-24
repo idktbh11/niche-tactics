@@ -20,7 +20,7 @@
  *             come down out of the trees (a shadow on the ground, where each one's coming). Dead, it's a stump again.
  *
  * They're Enemy subclasses (js/game/play/enemies.js), by way of the frostlands' (it's the same out here: no end to it, only
- * something at your back). Where they turn up: js/game/states/forest-state.js.
+ * something at your back). Where they turn up: js/game/states/forest-state.js, and backwoods-state.js.
  */
 (function (NT) {
   'use strict';
@@ -940,8 +940,9 @@
 
   /** Roots bursting up out of the ground one after another, each right where you were about to be. (The ground lifts first.) */
   class Roots {
-    constructor(play, n = 4) {
+    constructor(play, by, n = 4) {
       this.play = play;
+      this.by = by; // (the stump whose they are)
       this.hostile = true;
       this.time = 0;
       this.left = n;
@@ -974,7 +975,7 @@
         }
         if (!r.hit && t < 0.16 && p.state !== 'ko' && Math.abs(p.x - r.x) < 11 && p.y > F - r.h * 0.6) {
           r.hit = true;
-          const res = p.takeHit({ amount: 12, dir: p.x >= r.x ? 1 : -1, kb: 80 });
+          const res = p.takeHit({ amount: 12, dir: p.x >= r.x ? 1 : -1, kb: 80, by: this.by });
           if (res === 'hurt') p.body.vy = -300;
         }
       }
@@ -1005,9 +1006,10 @@
 
   /** Pinecones the size of your head, shaken down out of the trees: a shadow on the ground, where each one's coming. */
   class Cones {
-    constructor(play, n = 7) {
+    constructor(play, by, n = 7) {
       const p = play.player;
       this.play = play;
+      this.by = by; // (the stump that shook them down)
       this.hostile = true;
       this.time = 0;
       this.list = [];
@@ -1032,7 +1034,7 @@
           const hb = p.hurtbox();
           if (!c.hit && p.state !== 'ko' && Math.abs(p.x - c.x) < 12 && c.y > hb.y && c.y < hb.y + hb.h) {
             c.hit = true;
-            const r = p.takeHit({ amount: 9, dir: p.x >= c.x ? 1 : -1, kb: 60 });
+            const r = p.takeHit({ amount: 9, dir: p.x >= c.x ? 1 : -1, kb: 60, by: this.by });
             if (r !== 'miss') {
               au.play('acornBonk');
               v.label(p.x, hb.y - 8, 'tock.', '#ffe27a', true);
@@ -1229,7 +1231,7 @@
           this.brake(dt);
           if (this.stateTime > 0.4 && !this.hitDone) {
             this.hitDone = true;
-            this.play.projectiles.push(new Cones(this.play));
+            this.play.projectiles.push(new Cones(this.play, this));
             this.play.level.startle(this.play.camX, 7);
             this.game.camera.shake(0.4);
           }
@@ -1265,7 +1267,7 @@
       this.game.camera.shake(0.55);
       v.quake(this.x, F, { r: 52, color: '#cfe58a' });
       this.puff(18, 10, EARTHY);
-      this.play.projectiles.push(new Roots(this.play));
+      this.play.projectiles.push(new Roots(this.play, this));
     }
 
     pose() {

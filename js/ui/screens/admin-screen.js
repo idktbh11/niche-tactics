@@ -2,7 +2,7 @@
  * The admin panel (pause menu > admin, or F9 in the game): hand yourself
  * talent points and skip the waiting around, for trying builds out.
  * Talent points come from levels, so "give N talent points" means N more levels;
- * it all saves like normal progress.
+ * it all saves like normal progress. ("die" is for trying out dying.)
  */
 (function (NT) {
   'use strict';
@@ -12,7 +12,7 @@
 
   class AdminScreen extends NT.PanelScreen {
     constructor(game, play) {
-      super(game, { w: 268, h: 262, title: 'admin' });
+      super(game, { w: 268, h: 288, title: 'admin' });
       this.play = play;
       const defs = [
         ['give 1 talent point', () => this.points(1)],
@@ -22,6 +22,7 @@
         ['refund every skill', () => this.refund()],
         ['refill everything', () => this.refill()],
         ['all moves ready', () => this.ready()],
+        ['die', () => this.die()],
       ];
       this.buttons = defs.map(([label, fn]) => this.add(new UI.MenuButton({
         label, w: 220, h: 20,
@@ -75,6 +76,18 @@
       p.airComboCd = 0;
       this.game.audio.play('moveReady');
       this.game.toasts.show('every move is ready to go.');
+    }
+
+    /** (To see what that's like: js/game/play/death.js.) Not halfway through something, and not where you're not in a fit state to. */
+    die() {
+      const play = this.play, p = play.player;
+      if (!p.control || p.state === 'ko' || play.cutscene || play.leaving || play.recalling) {
+        this.game.audio.play('error');
+        this.game.toasts.show('not right now.');
+        return;
+      }
+      this.close();
+      p.knockOut({ by: 'admin' });
     }
 
     key(code) {

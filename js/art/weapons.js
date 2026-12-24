@@ -37,6 +37,9 @@
     elfGlaive: { kind: 'glaive', back: 11, len: 30, blade: 9, leaf: 1, shaft: ['#6a5238', '#a8865c'], gold: ['#9a7420', '#e8c45a'], edge: ['#7c8898', '#c4ced8', '#f2f6fa'], tassel: '#2f6a3c' },
     elfSpear: { kind: 'glaive', back: 9, len: 25, blade: 6, leaf: 0, shaft: ['#5a4430', '#8e7050'], gold: ['#8a6a24', '#d4b04c'], edge: ['#7c8898', '#c4ced8', '#eef2f6'] },
     elfHalberd: { kind: 'glaive', back: 12, len: 28, blade: 7, leaf: 0, axe: 5, shaft: ['#3e3026', '#6a5240'], gold: ['#8a6a24', '#d8b450'], edge: ['#5c6676', '#a4aebc', '#e6ecf2'] },
+    // the elven princess's bow (js/art/elves/princesses.js): white wood, a gold grip; and the spies' knives (js/art/spies.js)
+    elfBow: { kind: 'bow', size: 12, wood: ['#d8a83c', '#cfc4a4', '#fbf6e6'], string: '#fff2c4', shaft: '#d8c090', head: '#e8c04c', fletch: '#ffffff' },
+    spyKnife: { kind: 'sword', len: 9, blade: ['#4a5060', '#9aa4b6', '#d4dce8', '#ffffff'], guard: '#1c1c26', grip: '#2c2c38' },
   };
 
   const cache = new Map();

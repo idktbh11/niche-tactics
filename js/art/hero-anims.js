@@ -11,12 +11,16 @@
  *   af, ab: [elbowX, elbowY, handX, handY]  front / back arm, from (cx, shoulderY)
  *   lf, lb: [kneeX, kneeY, footX, footY]    front / back leg: knee from
  *                                           (cx, kneeY), foot from (cx, groundY - 1)
- *   w:  weapon placement { a, hand, draw, arrow, glow, back } (null = hidden)
- *   eyes, hidden (blink-teleport), rot (quarter turns, for rolls),
+ *   w:  weapon placement { a, hand, draw, arrow, glow, back, sling (on your back) } (null = hidden)
+ *   eyes (open, half, wide, closed; shut: closed, for good; squeezed: >, crying), hidden (blink-teleport), rot (quarter turns, for rolls),
  *   tilt (degrees tipped back around the hips: 90 = lying on your back),
  *   item (something small in the front hand, from characters.js ITEMS),
  *   turn (the head: 0 ahead, 1 toward you, 2 back behind it; the rig sets it, for any animation),
- *   mouth ('open': for the ones with a mouth to open - the frost goblins, yelling),
+ *   mouth (for the ones with a mouth - 'open': the frost goblins, yelling; 'wail'), tears (1 | 2: running down the cheeks),
+ *   palms ('eyes': both hands over them; 'peek': with a gap to look through; 'ears': one over each),
+ *   kid (ellia, in your arms: { anim, i, x, y, on } - what she's doing, and where her feet are from yours; facing you, or
+ *   (on) the way you're facing. She's drawn as one with you, under your front arm, so tipped over or rolled up, she goes
+ *   too: js/art/elves/princesses.js inArms),
  *   back (seen from behind, facing into the picture: js/art/hero-back.js - af/lf then the arm and leg on the right
  *   of the picture, ab/lb the left), claws (the wall-climbing claws on both hands, from behind)
  *
@@ -44,6 +48,9 @@
     out.mouth = spec.mouth !== undefined ? spec.mouth : base.mouth || null;
     out.back = spec.back !== undefined ? !!spec.back : !!base.back;
     out.claws = spec.claws !== undefined ? !!spec.claws : !!base.claws;
+    out.tears = spec.tears !== undefined ? spec.tears : base.tears || 0;
+    out.palms = spec.palms !== undefined ? spec.palms : base.palms || null;
+    out.kid = spec.kid !== undefined ? spec.kid : base.kid || null;
     return out;
   }
 
@@ -74,6 +81,9 @@
     out.mouth = pick.mouth || null;
     out.back = !!pick.back;
     out.claws = !!pick.claws;
+    out.tears = pick.tears || 0;
+    out.palms = pick.palms || null;
+    out.kid = a.kid && b.kid ? Object.assign({}, pick.kid, { x: lerp(a.kid.x, b.kid.x, t), y: lerp(a.kid.y, b.kid.y, t) }) : pick.kid || null;
     return out;
   }
 
@@ -518,6 +528,9 @@
     const collared = S({ b: [0, -1, 1, 0, 0], af: [2, 1, 4, -3], ab: [1, 1, 2, -2], lf: [2, 0, 3, -1], lb: [-1, 0, -2, -1], eyes: 'wide', w: carried });
     const blowUp = S({ b: [2, 1, 3, 1, 0], af: [4, 1, 9, -2], ab: [-3, 2, -6, 0], lf: [4, 0, 6, 0], lb: [-3, 0, -5, 0], eyes: 'wide', w: carried });
     const blowUp2 = S({ b: [2, 1, 4, 1, 1], af: [4, 2, 9, 1] }, blowUp);
+    // round the back of the kingdom: an arm out after somebody; and a punch, wound up and thrown, at nothing at all
+    const after1 = S({ b: [2, 0, 4, 1, 0], af: [4, 0, 9, -2], lf: [5, -1, 7, 0], lb: [-3, 0, -7, 0], eyes: 'wide' }, easy), after2 = S({ b: [2, 1, 4, 1, 0], af: [4, 0, 10, -3] }, after1);
+    const windUp = S({ b: [-1, 1, -3, 0, 0], af: [-3, 2, -5, -1], lf: [2, 0, 3, 0], lb: [-3, 0, -5, 0], eyes: 'closed' }, easy), thrownPunch = S({ b: [3, 2, 6, 1, 0], af: [6, 1, 12, 0], lf: [6, -1, 8, 0], lb: [-3, 0, -8, 0], eyes: 'closed' }, easy);
 
     // --- the end of the frostlands: the black soul, out in the white ------------------------------
     // a snowball (what'll bring it down): a look down at the snow, down on one knee, a hand into it, a scoop of it, packed
@@ -551,13 +564,88 @@
       backOff.key(S({ b: [-1, legs.uy, -2, 0, 0], lf: legs.lf, lb: legs.lb, af: [4, i % 4 === 2 ? 1 : 0, 7, i % 4 === 2 ? -3 : -4] }, handsOut), 5);
     }
     // two guards coming at you, flat out: a scream, both arms flung up, right back on your heels. Then the pair of them on
-    // top of you (dogpile): flat on your back, the wind knocked out of you, your legs kicked up by it - and a hand out from
-    // under them, slapping at the cobbles (all right, all right)
+    // top of you (dogpile): flat on your back, the wind knocked out of you, your legs kicked up by it
     const yelp = S({ b: [-1, -1, -3, -1, -1], af: [3, -2, 6, -7], ab: [-1, -2, -1, -8], lf: [2, -1, 4, 0], lb: [-2, 0, -3, 0], eyes: 'wide', w: null });
     const yelp2 = S({ b: [-1, 0, -3, -1, -1], af: [3, -3, 5, -9], ab: [-2, -2, -4, -7] }, yelp);
     const splat = onFloor(S({ af: [-2, -7, -3, -16], ab: [0, 4, 1, 8], eyes: 'closed', tilt: 90, w: null }));
     const winded = S({ af: [3, -5, 7, -12], ab: [2, -3, 5, -7], eyes: 'wide', lf: [splat.lf[0] + 3, splat.lf[1] - 2, splat.lf[2] + 5, splat.lf[3] - 4], lb: [splat.lb[0] + 2, splat.lb[1] - 2, splat.lb[2] + 3, splat.lb[3] - 5] }, splat);
-    const slap = S({ af: [1, -8, 4, -14] }, splat);
+    // the big one, on your back at a run (the training grounds): hit from behind, off your feet, your arms out in front of
+    // you; flat on your front in the sand under him, kicking (pinned); your wrists pulled round behind you (wrists). And
+    // stood up again, your hands cuffed behind your back, your head down (cuffed) - and off you go, pushed (cuffedWalk)
+    const struck = S({ b: [2, -1, 2, 1, -1], af: [4, -3, 8, -7], ab: [3, -3, 6, -8], lf: [1, 0, -2, -1], lb: [-3, 0, -6, -3], eyes: 'wide', tilt: -36, w: null });
+    const thrown2 = S({ b: [0, 0, 0, 0, -1], af: [3, -5, 5, -12], ab: [1, -5, 2, -12], lf: [1, 0, -2, 0], lb: [-1, 1, -5, -3], tilt: -76 }, struck);
+    const onFront = S({ b: [0, 0, 0, 0, 0], af: [3, -5, 4, -12], ab: [2, -4, 6, -9], lf: [1, 0, 0, 1], lb: [-1, 1, -6, -3], eyes: 'closed', tilt: -90, w: null });
+    const onFront2 = S({ b: [0, 0, 0, -1, 0], af: [3, -4, 6, -9], lf: [1, 1, -6, -3], lb: [-1, 0, -1, 1] }, onFront);
+    const armsBack = S({ b: [0, 0, 0, -1, 0], af: [-3, 3, -4, 8], ab: [-4, 3, -5, 7], lf: [1, 0, -4, -2], lb: [-1, 1, -1, 1], eyes: 'closed' }, onFront);
+    const armsBack2 = S({ af: [-3, 4, -5, 8], lf: [1, 0, 0, 1], lb: [-1, 1, -6, -3] }, armsBack);
+    const cuffed = S({ b: [0, 1, 1, 1, 2], af: [-3, 3, -4, 7], ab: [-3, 4, -5, 7], lf: [1, 0, 2, 0], lb: [-1, 0, -2, 0], eyes: 'half', item: 'cuffs', w: null });
+    const cuffedWalk = new Anim(true);
+    for (let i = 0; i < 8; i++) {
+      const legs = strideLegs(WALK, i, 0);
+      cuffedWalk.key(S({ b: [1, legs.uy + 1, 3, 1, i % 4 === 1 ? 3 : 2], lf: legs.lf, lb: legs.lb }, cuffed), 5);
+    }
+    // --- the forest's black fog, and the black soul in it (js/game/play/forest-soul.js): you, and ellia ---------
+    // back round to her, and at her; hold of her (kid: she's in your arms, and drawn as one with you), curled over her;
+    // off the ground with her, flat out; rolled up round her, over and over; and up on a knee, still holding on
+    const TUCK = { anim: 'tucked', i: 0, x: 11, y: -2 };
+    const atHer = S({ b: [2, 2, 5, 1, 0], af: [5, 1, 10, 2], ab: [4, 2, 9, 5], lf: [5, -1, 7, 0], lb: [-2, 0, -6, 0], eyes: 'wide', w: null }, stance);
+    const gotHer = S({ b: [0, 2, 2, 0, 0], af: [4, 7, 9, 10], ab: [5, 5, 11, 8], lf: [4, -1, 5, 0], lb: [-2, 0, -5, 0], kid: TUCK }, atHer);
+    const withHer = S({ b: [0, 4, 3, 0, 0], af: [4, 6, 9, 9], ab: [5, 5, 11, 7], lf: [5, -2, 6, 0], lb: [-2, 0, -6, 0], kid: Object.assign({}, TUCK, { anim: 'tuckedScream', y: -4 }) }, gotHer);
+    const flyHer = S({ b: [0, 0, 1, 1, 0], af: [4, 5, 9, 7], ab: [5, 2, 11, 3], lf: [1, 0, 0, 0], lb: [-1, 1, -3, 1], tilt: -80, kid: { anim: 'tuckedScream', i: 1, x: 9, y: -4 } }, gotHer);
+    const ballHer = S({ b: [-1, 7, 4, 1, 3], af: [4, 4, 8, 6], ab: [5, 2, 10, 2], lf: [6, -3, 5, 0], lb: [4, -2, 1, 0], eyes: 'closed', tilt: 0, kid: { anim: 'tucked', i: 1, x: 9, y: -7 } }, gotHer);
+    const kneeHer = S({ b: [0, 4, 1, 0, -1], af: [4, 7, 9, 9], ab: [5, 4, 11, 7], lf: [5, -1, 5, 0], lb: [-2, 4, -6, 0], eyes: 'wide', kid: { anim: 'tucked', i: 0, x: 10, y: -4 } }, gotHer);
+    // behind you, and that's where she's staying: your near arm back across her, the other one ready; and when it roars, all
+    // the more of you between it and her - low, leant into it, that arm right round her, the other up in front of your face
+    const back = (i, y) => ({ anim: 'clingBack', i, x: -11, y, on: true }), sob = (i, y) => ({ anim: 'coverEars', i, x: -13, y, on: true });
+    const behindMe = S({ b: [0, 1, 1, 0, 0], af: [-4, 4, -9, 6], ab: [4, 3, 8, 1], lf: [3, -1, 5, 0], lb: [-2, 0, -4, 0], eyes: 'open', w: null, kid: back(0, -1) }, stance);
+    const shelter = S({ b: [1, 3, 4, 0, 1], af: [-6, 5, -12, 8], ab: [7, 1, 8, -5], lf: [6, -2, 8, 0], lb: [-3, 0, -7, 0], eyes: 'half', w: null, kid: sob(0, -3) }, stance);
+    const shelter2 = S({ b: [0, 3, 4, 0, 1], ab: [7, 2, 8, -4], eyes: 'closed', kid: sob(1, -3) }, shelter);
+    // ...up off that knee, and round behind you with her
+    const upHer = S({ b: [0, 2, 2, 0, 0], lf: [4, -1, 5, 0], lb: [-2, 0, -5, 0], kid: Object.assign({}, TUCK, { x: 8, y: -3 }) }, kneeHer);
+    const roundHer = S({ b: [0, 1, 1, 0, 0], af: [0, 6, -2, 10], kid: { anim: 'clingBack', i: 0, x: -4, y: -1, on: true } }, behindMe);
+    // --- dying (js/game/play/death.js: it does the flying; these are only what you look like doing it) ---------
+    // hit from the front: caught by it, then off your feet, back first, everything you've got trailing after you; onto
+    // your back, arms and legs thrown up by it; and down, a hand on your belly and a knee still up - which goes, and your
+    // head rolls over (toward us: the rig's turn, as in idle)
+    const blowB = S({ b: [-2, 0, -3, -2, -1], af: [3, 1, 7, -3], ab: [2, 2, 6, 1], lf: [3, -1, 5, -1], lb: [0, 0, 1, 0], eyes: 'wide', tilt: 12, w: null }, stance);
+    const flyB1 = S({ b: [-1, 0, -3, -2, 0], af: [4, -1, 9, -3], ab: [3, 0, 8, 0], lf: [4, -2, 8, -3], lb: [2, -1, 5, -1], tilt: 34 }, blowB);
+    const flyB2 = S({ b: [0, 0, -2, -2, 0], af: [4, -3, 8, -8], ab: [3, -2, 8, -4], lf: [5, -3, 9, -4], lb: [3, -1, 7, -1], eyes: 'shut', tilt: 60 }, flyB1);
+    const flyB3 = S({ b: [0, 0, -1, -2, 0], af: [4, -4, 7, -11], ab: [3, -3, 8, -7], lf: [5, -4, 8, -6], lb: [4, -2, 7, -3], tilt: 82 }, flyB2);
+    const flyB4 = S({ af: [3, -5, 5, -12], ab: [3, -4, 6, -9], lf: [4, -4, 9, -5], lb: [3, -2, 8, -2], tilt: 96 }, flyB3); // (a long way down)
+    const rolled = (spec) => Object.assign(S({}, spec), { turn: 1 });
+    const downB = onFloor(S({ b: [0, 0, 0, 0, 0], af: [3, 3, 4, 7], ab: [-1, -5, -2, -10], eyes: 'shut', tilt: 90, w: null }));
+    const kneeUp = S({ af: [3, 3, 5, 7], lf: [downB.lf[0] + 6, downB.lf[1] - 1, downB.lf[2] - 1, downB.lf[3] - 4] }, downB);
+    const kneeGoing = S({ lf: [downB.lf[0] + 3, downB.lf[1], downB.lf[2], downB.lf[3] - 1] }, downB);
+    const armGone = S({ af: [1, 4, 0, 8] }, downB); // (and the hand slides off onto the floor)
+    const slamB = S({ b: [0, 9, 0, 1, 0], af: [4, -4, 9, -9], ab: [3, 2, 8, 3], lf: [downB.lf[0] + 5, downB.lf[1] - 2, downB.lf[2] + 8, downB.lf[3] - 4], lb: [downB.lb[0] + 3, downB.lb[1] - 1, downB.lb[2] + 6, downB.lb[3] - 3] }, downB);
+    const flopB = S({ af: [4, 1, 8, 3], ab: [2, -4, 3, -10], lf: [downB.lf[0] + 5, downB.lf[1], downB.lf[2] + 2, downB.lf[3] - 3], lb: [downB.lb[0] + 1, downB.lb[1], downB.lb[2] + 2, downB.lb[3] - 1] }, downB);
+    // ...from behind: the same, the other way over, onto your face; an arm out ahead of you, your feet the last to land
+    const blowF = S({ b: [2, -1, 1, -2, 0], af: [-2, 2, -6, 0], ab: [-3, 2, -7, 2], lf: [1, 0, -1, 0], lb: [-2, 0, -5, -1], eyes: 'wide', tilt: -10, w: null }, stance);
+    const flyF1 = S({ b: [1, 0, 1, -1, 0], af: [-3, 1, -8, -2], ab: [-3, 2, -8, 1], lf: [0, 0, -3, -1], lb: [-2, 0, -6, -2], tilt: -36 }, blowF);
+    const flyF2 = S({ b: [0, 0, 1, 0, 0], af: [-3, 1, -8, 0], ab: [-3, 1, -8, -1], lf: [-1, 0, -5, -2], lb: [-3, 0, -7, -3], eyes: 'shut', tilt: -62 }, flyF1);
+    const flyF3 = S({ af: [-3, 2, -7, 1], ab: [-2, -1, -7, -3], lf: [-1, 0, -5, -3], lb: [-3, -1, -7, -5], tilt: -84 }, flyF2);
+    const downF = S({ b: [0, 0, 0, 0, 0], af: [2, 4, 3, 8], ab: [3, -4, 4, -9], lf: [1, 0, 1, 1], lb: [-1, 1, 0, 0], eyes: 'shut', tilt: -90, w: null });
+    const slamF = S({ af: [-2, 2, -7, 3], ab: [2, -3, 0, -8], lf: [0, 0, -5, -4], lb: [-1, 0, -7, -6] }, downF);
+    const flopF = S({ af: [0, 4, -2, 7], lf: [1, 0, -3, -1], lb: [-1, 1, -5, -3] }, downF);
+    // ...or nothing's hit you, and you've just had it: a hand to your chest, a sway either way; your knees go; sat there
+    // on them, head up, then down; and over, onto your face
+    const ill = S({ b: [1, 1, 2, 1, 1], af: [3, 3, 1, 2], ab: [-1, 4, -2, 8], lf: [2, 0, 3, 0], lb: [-1, 0, -2, 0], eyes: 'half', w: null }, stance);
+    const ill2 = S({ b: [-1, 1, -1, -1, 0], af: [2, 3, 0, 3], ab: [-2, 4, -4, 7], lf: [2, 0, 2, 0], lb: [-2, 0, -4, 0], eyes: 'shut' }, ill);
+    const onKnees = S({ b: [0, 5, 0, 0, 0], af: [1, 4, 2, 8], ab: [-1, 4, -1, 8], lf: [3, 4, -2, 0], lb: [1, 4, -4, 0], eyes: 'half', w: null });
+    const kneesUp = S({ b: [-1, 5, -2, -1, 0], af: [0, 4, 0, 8], ab: [-2, 4, -3, 8], eyes: 'half' }, onKnees);
+    const kneesOver = S({ b: [1, 6, 2, 2, 2], af: [1, 4, 1, 8], ab: [0, 4, 0, 8], eyes: 'shut' }, onKnees);
+    // ...or you've run out of air: limp in the water, your arms floating up over you, going round a little
+    const limp = S({ b: [0, 0, -2, -2, 0], af: [2, -3, 5, -8], ab: [0, -3, 2, -9], lf: [2, 0, 4, 1], lb: [0, 1, -2, 2], eyes: 'shut', tilt: 52, w: null });
+    const limp2 = S({ af: [2, -2, 6, -7], ab: [0, -4, 1, -10], lf: [2, 0, 3, 2], lb: [0, 1, -1, 3], tilt: 60 }, limp);
+    // and coming back from it: bolt upright, eyes wide, a gulp of air - and up
+    const gulp = onFloor(S({ b: [0, 0, -1, 0, -1], af: [-3, 3, -5, 5], ab: [-4, 3, -7, 5], eyes: 'wide', tilt: 16, w: null }));
+    const gulp2 = onFloor(S({ b: [0, 0, 0, 0, 0], af: [-3, 3, -5, 6], ab: [-4, 3, -7, 6], eyes: 'wide', tilt: 10, w: null }));
+    // your ghost, up out of you while you decide (js/art/death-art.js: only ever seen down to the hips, there's no legs on
+    // it): hands hung out in front, the way they do; a look down at you; both fists up; waving goodbye
+    const spook = S({ b: [0, 0, 0, 0, 0], af: [3, 2, 7, 3], ab: [2, 3, 5, 5], eyes: 'open', w: null });
+    const spookLook = S({ b: [0, 1, 1, 1, 2], af: [1, 4, 3, 7], ab: [0, 4, 1, 8], eyes: 'half', w: null });
+    const spookUp = S({ b: [0, -1, -1, 0, -1], af: [4, 0, 6, -6], ab: [-3, 0, -6, -5], eyes: 'wide', w: null });
+    const spookWave = S({ b: [0, 0, 0, 0, 0], af: [4, 0, 5, -6], ab: [-1, 4, -2, 7], eyes: 'open', w: null });
     return Object.assign(sneaking(stance), {
       hurt: new Anim().key(hurt, 6).key(hurt2, 10),
       lie: new Anim(true).key(lie, 60),
@@ -681,6 +769,19 @@
         .mark('throw2').key(thrown, 16).to(easy, 4, 4, easeOut).key(easy, 20),
       // (a jump at something you didn't see coming: the startle, but back to stood easy after it)
       startled: new Anim().key(jolt, 4).key(S({ b: [-1, -2, -2, -1, -1] }, jolt), 4).key(jolt, 10).to(easy, 4, 4, easeOut).key(easy, 30),
+      // (the backwoods: "hey, wait, hold on!", and what you'd do to something right now)
+      holdOn: new Anim().key(mix(easy, after1, 0.5), 3).key(after1, 9).key(after2, 9).key(after1, 9).key(after2, 9).key(after1, 60),
+      airPunch: new Anim().key(windUp, 5).mark('hit').key(thrownPunch, 14).to(blowUp, 3, 4, easeInOut).key(blowUp, 60),
+      // the black soul in the fog: round to ellia ('got': she's in your arms); the dive, the two of you (marks as in dodge);
+      // stood with an arm across her; and between her and its roar
+      grabHer: new Anim().key(mix(jolt, atHer, 0.5), 3).key(atHer, 6).mark('got').key(gotHer, 5).key(withHer, 60),
+      dodgeHer: new Anim().key(withHer, 5).key(S({ tilt: -42 }, mix(withHer, flyHer, 0.5)), 2).mark('dive').key(flyHer, 9)
+        .mark('roll').key(S({ rot: 1 }, ballHer), 3).key(S({ rot: 2 }, ballHer), 3).key(S({ rot: 3 }, ballHer), 3).key(ballHer, 6)
+        .mark('kneel').key(kneeHer, 60),
+      kneelHer: breathe(kneeHer, S({ b: [0, 5, 1, 0, -1], kid: { anim: 'tucked', i: 0, x: 10, y: -5 } }, kneeHer), 10, 5),
+      putBehind: new Anim().key(kneeHer, 3).key(upHer, 6).key(roundHer, 5).key(behindMe, 60),
+      behindMe: new Anim(true).key(behindMe, 24).key(S({ b: [0, 2, 1, 0, 0], ab: [4, 4, 8, 2], kid: back(1, -2) }, behindMe), 14),
+      shelter: new Anim(true).key(shelter, 4).key(shelter2, 4).key(S({ kid: sob(2, -3) }, shelter), 4).key(S({ kid: sob(3, -3) }, shelter2), 4),
       collared: new Anim(true).key(collared, 30).key(S({ b: [0, -1, 1, 0, 1] }, collared), 14),
       collaredFlat: new Anim(true).key(S({ eyes: 'half' }, collared), 60), // (the pause before it: just looking at her)
       crashOut: new Anim(true).key(blowUp, 26).key(blowUp2, 18).key(blowUp, 22).key(S({ af: [4, 0, 8, -4] }, blowUp2), 18),
@@ -712,7 +813,31 @@
       backOff,
       handsOut: breathe(handsOut, S({ b: [-1, 1, -2, 0, 0], af: [4, 1, 7, -3] }, handsOut), 10, 6),
       scream: new Anim(true).key(yelp, 5).key(yelp2, 5),
-      dogpile: new Anim().key(winded, 6).key(mix(winded, splat, 0.6), 3).key(splat, 34).key(slap, 7).mark('slap').key(splat, 7).key(slap, 7).key(splat, 7).key(slap, 7).key(splat, 120),
+      dogpile: new Anim().key(winded, 6).key(mix(winded, splat, 0.6), 3).key(splat, 120),
+      tackled: new Anim().key(struck, 5).key(thrown2, 5).key(onFront, 60),
+      pinned: new Anim(true).key(onFront, 6).key(onFront2, 6),
+      wrists: new Anim(true).key(armsBack, 7).key(armsBack2, 7),
+      cuffed: breathe(cuffed, S({ b: [0, 2, 1, 1, 2] }, cuffed), 12, 7),
+      cuffedWalk,
+      // dying: caught by it (held, while everything stops), flying, landing (and over the bounce), down
+      dieBlowB: new Anim().key(blowB, 60),
+      dieFlyB: new Anim().key(flyB1, 4).key(flyB2, 5).key(flyB3, 16).key(flyB4, 90),
+      dieHitB: new Anim().key(slamB, 5).key(flopB, 60),
+      dieDownB: new Anim().key(kneeUp, 20).key(kneeGoing, 3).mark('drop').key(downB, 9).key(rolled(downB), 5).key(rolled(armGone), 90),
+      dieBlowF: new Anim().key(blowF, 60),
+      dieFlyF: new Anim().key(flyF1, 4).key(flyF2, 5).key(flyF3, 90),
+      dieHitF: new Anim().key(slamF, 5).key(flopF, 60),
+      dieDownF: new Anim().key(flopF, 4).mark('drop').key(downF, 26).key(rolled(downF), 90),
+      dieBuckle: new Anim().key(ill, 12).key(mix(ill, ill2, 0.5), 5).key(ill2, 13).key(mix(ill2, onKnees, 0.5), 4).mark('knees').key(onKnees, 5)
+        .to(kneesUp, 3, 5, easeOut).key(kneesUp, 9).to(kneesOver, 4, 5, easeInOut).key(kneesOver, 7)
+        .key(S({ tilt: -34 }, kneesOver), 4).key(S({ tilt: -66 }, mix(kneesOver, flopF, 0.5)), 3).mark('down').key(flopF, 5).key(downF, 22).key(rolled(downF), 90),
+      dieFloat: new Anim(true).key(limp, 26).key(mix(limp, limp2, 0.5), 14).key(limp2, 26).key(mix(limp2, limp, 0.5), 14),
+      comeTo: new Anim().key(lie, 5).key(onFloor(mix(lie, gulp, 0.55)), 2).mark('gasp').key(gulp, 9).key(gulp2, 8).key(gulp, 7)
+        .to(kneel, 2, 3).key(S({ eyes: 'open' }, crouch), 4).mark('up').to(stance, 3, 3, easeOut).key(stance, 4),
+      ghostFloat: breathe(spook, S({ b: [0, 1, 0, 0, 0], af: [3, 3, 7, 5], ab: [2, 4, 5, 6] }, spook), 24, 12),
+      ghostLook: breathe(spookLook, S({ b: [0, 1, 1, 1, 3] }, spookLook), 30, 14),
+      ghostPerk: new Anim(true).key(spookUp, 9).key(S({ b: [0, 0, -1, 0, -1], af: [4, 1, 6, -4], ab: [-3, 1, -6, -3] }, spookUp), 9),
+      ghostWave: new Anim(true).key(S({ af: [4, 0, 3, -7] }, spookWave), 9).key(spookWave, 5).key(S({ af: [4, 0, 8, -5] }, spookWave), 9).key(spookWave, 5),
     });
   }
 
@@ -915,6 +1040,11 @@
     const hiPull = S({ ab: [0, -1, 1, -2], w: { a: -55, draw: 1, arrow: true } }, hi);
     const hiLoose = S({ ab: [-1, 0, -3, -2], w: { a: -55, draw: 0, arrow: false } }, hi);
     a.aimUp = new Anim().key(mix(G, hi, 0.5), 3).key(hi, 3).to(hiPull, 3, 4, easeOut).key(hiPull, 4).mark('hit').key(hiLoose, 8).to(G, 3, 4);
+    // straight up (the black fog: js/game/play/forest-soul.js): head back, an arrow at the sky, and held there
+    const skyN = S({ b: [0, 1, -2, -1, -2], af: [4, -6, 8, -15], ab: [4, -4, 6, -10], lf: [3, 0, 4, 0], lb: [-2, 0, -4, 0], w: { a: -72, draw: 0, arrow: true }, eyes: 'wide' }, aim);
+    const skyP = S({ ab: [3, 0, 6, -5], w: { a: -72, draw: 1, arrow: true } }, skyN);
+    a.skyAim = new Anim().key(mix(G, skyN, 0.5), 5).key(skyN, 10).to(skyP, 4, 6, easeOut).mark('full').key(skyP, 60);
+    a.skyHold = new Anim(true).key(S({ w: { a: -72, draw: 1, arrow: true, glow: 1 } }, skyP), 9).key(S({ b: [0, 2, -2, -1, -2], w: { a: -72, draw: 1, arrow: true, glow: 0.4 } }, skyP), 9);
     // crouched (the forest): the bow held out ready in front, the other hand by its string
     const set = S({ af: [3, 3, 7, 4], ab: [2, 4, 4, 5], w: { a: 12, hand: 'f' } }, G);
     Object.assign(a, sneaking(set, (w) => ({ af: [3, 3, 7, 4 + Math.round(Math.abs(w) * 0.6)], ab: [1, 4, 3 - Math.round(w), 5], w: { a: 16 + Math.round(w * 3) } })));
@@ -1036,6 +1166,9 @@
     p.weapon = spec.w ? Object.assign({ hand: 'f' }, spec.w, { a: r(spec.w.a || 0) }) : null;
     p.item = spec.item || null;
     if (spec.mouth) p.mouth = spec.mouth;
+    if (spec.tears) p.tears = spec.tears;
+    if (spec.palms) p.palms = spec.palms;
+    if (spec.kid) p.kid = spec.kid;
     return p;
   }
 

@@ -50,6 +50,79 @@
   const PIGEONS = [430, 1330, 1980, 2560, 3150, 4180, 4810]; // where they peck about (x)
   const STROLL = { n: 9, span: 1000 }; // the elves going by in the next street: how many, every so many px of it
 
+  /**
+   * Pigeons, pecking about in flocks (at: each flock's x; y0 to y1: how far down the ground they get). Come within SPOOK
+   * of one and its whole flock's off; they're back once you've gone, and nobody's looking.
+   */
+  class Pigeons {
+    constructor(game, at, y0, y1, rng) {
+      this.game = game;
+      this.birds = [];
+      this.groups = at.map((x, g) => {
+        for (let k = 3 + (g % 3); k > 0; k--) {
+          const hx = x + rng.int(-22, 22), hy = rng.int(y0, y1);
+          this.birds.push({ g, hx, hy, x: hx, y: hy, look: rng.int(0, 1), facing: rng.chance(0.5) ? 1 : -1, state: 'peck', t: rng.range(0, 2), f: 0, vx: 0, vy: 0 });
+        }
+        return { x, away: false };
+      });
+    }
+
+    update(dt, camX, player) {
+      const px = player ? player.x : -1e9, gone = player && player.y < NT.Kingdom.BACK - 40;
+      this.groups.forEach((g, gi) => {
+        if (!g.away && !gone && this.birds.some((p) => p.g === gi && Math.abs(p.x - px) < SPOOK)) {
+          g.away = true;
+          this.game.audio.play('pigeons', { volume: 0.5 });
+          for (const p of this.birds) {
+            if (p.g !== gi) continue;
+            const away = p.x < px ? -1 : 1;
+            p.state = 'fly';
+            p.facing = away;
+            p.vx = away * rand(60, 105);
+            p.vy = rand(-110, -70);
+            p.t = rand(0, 0.2);
+          }
+        } else if (g.away && Math.abs(px - g.x) > 330 && Math.abs(g.x - (camX + W / 2)) > W / 2 + 60) {
+          g.away = false; // (back while nobody's looking)
+          for (const p of this.birds) if (p.g === gi) Object.assign(p, { x: p.hx, y: p.hy, state: 'peck', vx: 0, vy: 0 });
+        }
+      });
+      for (const p of this.birds) {
+        p.t += dt;
+        if (p.state === 'fly') {
+          p.vy -= 20 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.f = 2 + (Math.floor(p.t * 14) % 2);
+          if (p.y < -30) p.state = 'gone';
+        } else if (p.state === 'peck') {
+          // pecking, looking about, a hop now and then
+          const k = Math.floor(p.t * 2.2 + p.hx) % 7;
+          p.f = k === 1 || k === 2 || k === 5 ? 1 : 0;
+          if (Math.random() < dt * 0.25) {
+            const to = clamp(p.x + rand(-8, 8), p.hx - 16, p.hx + 16);
+            p.facing = to < p.x ? -1 : 1;
+            p.x = Math.round(to);
+          }
+        }
+      }
+    }
+
+    render(ctx, wx, oy) {
+      for (const p of this.birds) {
+        if (p.state === 'gone' || p.x + wx < -12 || p.x + wx > W + 12) continue;
+        const c = KT().pigeon(p.look, p.f), x = Math.round(p.x - c.width / 2) + wx, y = Math.round(p.y - c.height) + oy;
+        if (p.facing > 0) {
+          ctx.save();
+          ctx.translate(x + c.width, y);
+          ctx.scale(-1, 1);
+          ctx.drawImage(c, 0, 0);
+          ctx.restore();
+        } else ctx.drawImage(c, x, y);
+      }
+    }
+  }
+
   class KingdomStreet {
     constructor(level) {
       this.level = level;
@@ -57,6 +130,7 @@
       this.puffs = []; // chimney smoke
       this.flock = null; // birds going over
       this.flockIn = 5;
+      this.quiet = false; // (you've got as far as the castle: nobody about, back in the lane or up on the bridges either)
       this.lay();
     }
 
@@ -186,14 +260,9 @@
       add('chalk', 2010, 330, 3);
 
       // the pigeons, in their flocks
-      this.pigeons = [];
-      this.groups = PIGEONS.map((x, g) => {
-        for (let k = 3 + (g % 3); k > 0; k--) {
-          const hx = x + rng.int(-22, 22), hy = rng.int(312, 338);
-          this.pigeons.push({ g, hx, hy, x: hx, y: hy, look: rng.int(0, 1), facing: rng.chance(0.5) ? 1 : -1, state: 'peck', t: rng.range(0, 2), f: 0, vx: 0, vy: 0 });
-        }
-        return { x, away: false };
-      });
+      this.flocks = new Pigeons(this.level.game, PIGEONS, 312, 338, rng);
+      this.pigeons = this.flocks.birds;
+      this.groups = this.flocks.groups;
 
       // butterflies (over the near side's planters, or the far side's flowers)
       this.flutters = [[1660, true], [3418, false], [3470, true], [4590, true], [AT.quiet + 70, false], [AT.quiet + 250, false], [AT.arch, false]].map(([x, near], i) => ({ x, near, kind: i % 4, ph: rng.range(0, 6) }));
@@ -368,25 +437,7 @@
         this.flock = { dir, t: 0, y: rand(26, 96), cam: camX, speed: rand(42, 60), birds: Array.from({ length: n }, (_, i) => ({ dx: -i * rand(10, 16), dy: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * rand(4, 7), ph: rand(0, 3) })) };
       }
       // the pigeons
-      const px = player ? player.x : -1e9, gone = player && (player.y < BACK - 40);
-      this.groups.forEach((g, gi) => {
-        if (!g.away && !gone && this.pigeons.some((p) => p.g === gi && Math.abs(p.x - px) < SPOOK)) {
-          g.away = true;
-          this.level.game.audio.play('pigeons', { volume: 0.5 });
-          for (const p of this.pigeons) {
-            if (p.g !== gi) continue;
-            const away = p.x < px ? -1 : 1;
-            p.state = 'fly';
-            p.facing = away;
-            p.vx = away * rand(60, 105);
-            p.vy = rand(-110, -70);
-            p.t = rand(0, 0.2);
-          }
-        } else if (g.away && Math.abs(px - g.x) > 330 && Math.abs(g.x - (camX + W / 2)) > W / 2 + 60) {
-          g.away = false; // (back while nobody's looking)
-          for (const p of this.pigeons) if (p.g === gi) Object.assign(p, { x: p.hx, y: p.hy, state: 'peck', vx: 0, vy: 0 });
-        }
-      });
+      this.flocks.update(dt, camX, player);
       // the hens: about their garden, a step or two at a time
       for (const h of this.hens) {
         h.t += dt;
@@ -394,25 +445,6 @@
           const to = clamp(h.x + rand(-12, 12), h.home - 34, h.home + 34);
           h.facing = to < h.x ? -1 : 1;
           h.x = Math.round(to);
-        }
-      }
-      for (const p of this.pigeons) {
-        p.t += dt;
-        if (p.state === 'fly') {
-          p.vy -= 20 * dt;
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          p.f = 2 + (Math.floor(p.t * 14) % 2);
-          if (p.y < -30) p.state = 'gone';
-        } else if (p.state === 'peck') {
-          // pecking, looking about, a hop now and then
-          const k = Math.floor(p.t * 2.2 + p.hx) % 7;
-          p.f = k === 1 || k === 2 || k === 5 ? 1 : 0;
-          if (Math.random() < dt * 0.25) {
-            const to = clamp(p.x + rand(-8, 8), p.hx - 16, p.hx + 16);
-            p.facing = to < p.x ? -1 : 1;
-            p.x = Math.round(to);
-          }
         }
       }
     }
@@ -453,7 +485,7 @@
       this.level.wrapped(ctx, c, CITY.f, CITY.y, camX, ox, oy);
       for (const m of this.crossers) {
         const at = (t * m.v + m.ph) % 2, u = at < 1 ? at : 2 - at, x = this.column(Math.round(m.b.x0 + (m.b.x1 - m.b.x0) * u), CITY.f, camX, c.width, 6);
-        if (x === null) continue;
+        if (this.gone(m, x === null || u < 0.04 || u > 0.96) || x === null) continue;
         const body = KT().mite(m.look, Math.floor(t * 5 + m.ph * 4));
         this.flip(ctx, body, x - 3 + ox, m.b.deck(u) - 9 + CITY.y + oy, at >= 1);
         ctx.fillStyle = c.rope;
@@ -531,7 +563,8 @@
         this.level.wrapped(ctx, r.canvas, r.f, r.y, camX, ox, oy);
         if (i === A.LANE) for (const s of this.strollers) {
           const x = Math.round((((s.u + s.v * t - camX * r.f) % STROLL.span) + STROLL.span) % STROLL.span) - 120;
-          if (x < -10 || x > W) continue;
+          const out = x < -10 || x > W;
+          if (this.gone(s, out) || out) continue;
           const c = A.walker(s.look, Math.floor(t * (3 + Math.abs(s.v) * 0.25) + s.ph) % 4);
           this.flip(ctx, c, x + ox, r.base + 4 - c.height + oy, s.v < 0);
         }
@@ -544,6 +577,13 @@
           if (x < W && x + c.width > 0) this.flip(ctx, c, x + ox, d.y - c.height + oy, Math.cos(t * 0.25 + d.ph) > 0);
         }
       });
+    }
+
+    /** Whoever's going by in the distance, once it's quiet (or you're through the castle): gone, from when they're out of sight (out) - till it isn't quiet any more. */
+    gone(who, out) {
+      if (this.level.area !== 'town') return true;
+      who.gone = this.quiet && (who.gone || out);
+      return who.gone;
     }
 
     /** A picture, turned round the other way (or not). */
@@ -663,18 +703,8 @@
 
     /** In front of everyone: the pigeons; butterflies over the planters this side. */
     renderNear(ctx, camX, ox, oy) {
-      const wx = -camX + ox, T = KT();
-      for (const p of this.pigeons) {
-        if (p.state === 'gone' || p.x + wx < -12 || p.x + wx > W + 12) continue;
-        const c = T.pigeon(p.look, p.f), x = Math.round(p.x - c.width / 2) + wx, y = Math.round(p.y - c.height) + oy;
-        if (p.facing > 0) {
-          ctx.save();
-          ctx.translate(x + c.width, y);
-          ctx.scale(-1, 1);
-          ctx.drawImage(c, 0, 0);
-          ctx.restore();
-        } else ctx.drawImage(c, x, y);
-      }
+      const wx = -camX + ox;
+      this.flocks.render(ctx, wx, oy);
       this.renderPerched(ctx, wx, oy, true);
       this.renderFlutters(ctx, camX, ox, oy, true);
     }
@@ -693,4 +723,5 @@
   KingdomStreet.GUTTER = GUTTER;
   KingdomStreet.KERB = KERB;
   NT.KingdomStreet = KingdomStreet;
+  NT.Pigeons = Pigeons;
 })(window.NT);

@@ -6,13 +6,14 @@
  * that you can break, and everything past it (js/game/play/breakout.js).
  * A save that's already out of the training room skips the wake-up and
  * starts at its checkpoint. Past koa the story's out where your class landed
- * (js/game/states/desert-state.js, frost-state.js, forest-state.js, and over the forest's gate
- * kingdom-state.js); you're only back here by koa's facility recall, in the training room - and the recall
- * takes you back out again.
+ * (js/game/states/desert-state.js, frost-state.js, forest-state.js, over the forest's gate kingdom-state.js,
+ * and over that one backwoods-state.js); you're only back here by koa's facility recall, in the training room -
+ * and the recall takes you back out again. Anybody who's with you out there comes too (js/game/play/companion.js).
  *
  * Owns the level, the player, the dummy, the breakout (door, enemies,
  * shutters), projectiles, VFX and the HUD. Menus (pause, inventory, skill
- * tree, settings) pause the simulation.
+ * tree, settings) pause the simulation. Dying is js/game/play/death.js: onDeath() is the place's part in it, and
+ * comeRound() where it puts you when you try again.
  */
 (function (NT) {
   'use strict';
@@ -45,6 +46,7 @@
   class PlayState {
     constructor(game) {
       this.game = game;
+      this.death = new NT.Death(this);
     }
 
     /** params: { slot, fromClassSelect, recalled (back from out there by the recall), biomeX (where you were out there: the desert, the frostlands, the forest) } */
@@ -69,6 +71,7 @@
       const startX = this.recalled ? L.wake.x + 60 : resuming ? this.breakout.startX() : L.wake.x;
       this.player = new NT.Player(this, this.hero, startX, this.level.floor);
       this.dummy = new NT.Dummy(this, L.dummy.x, this.level.floor);
+      this.pal = this.hero.story.ellia ? new NT.Companion(this, startX - 26) : null; // (ellia, once she's coming with you)
       this.pickups = PICKUPS.filter((p) => !this.hero.found.includes(p.id) && !this.hero.owns(p.id)).map((p) => Object.assign({ icon: NT.FacilityArt.itemPickup(p.id) }, p));
       this.hud = new NT.HUD(this);
       this.camX = clamp(this.player.x - NT.Config.width / 2, 0, Math.min(this.level.width - NT.Config.width, this.breakout.cameraMax()));
@@ -126,6 +129,7 @@
 
     exit() {
       const g = this.game;
+      this.death.reset();
       g.scripts.stop(this.script);
       g.audio.ambient(false);
       g.cursor.set('arrow');
@@ -417,14 +421,27 @@
       this.save();
     }
 
-    onKnockOut() {
-      if (this.breakout.handlesKnockout()) {
-        // out in the facility: you come round at the last checkpoint
-        this.breakout.respawn();
-        this.game.toasts.show(pick(['knocked out. the facility drags you back.', 'you have been neatly folded and returned.', 'down you go. back you come.']), { duration: 3 });
+    // --- dying (js/game/play/death.js) ---------------------------------------------------
+
+    /** Whose jokes they are (js/data/death-lines.js: PLACES). */
+    get deathPlace() {
+      return this.game.states.currentName;
+    }
+
+    /** You've just died: anything here that should know about it there and then. */
+    onDeath() {}
+
+    /** ...and you're having another go, and nobody can see a thing: where you are, and what's about. */
+    comeRound() {
+      const p = this.player, D = this.dummy;
+      this.projectiles = this.projectiles.filter((pr) => !(pr instanceof Orb) && !(pr instanceof Bullet));
+      if (this.breakout.past()) {
+        this.breakout.comeRound();
         return;
       }
-      this.game.toasts.show(pick(['the dummy wins this round. it isn\'t even trying.', 'knocked out by a training dummy. noted.', 'you lie down for a bit. the dummy gloats silently.']), { duration: 3.5 });
+      // the training room: where you fell, but not so close to the dummy that it's you again before you're up
+      if (Math.abs(p.x - D.x) < 80) p.body.x = D.x - 80;
+      p.body.y = this.level.floor;
     }
 
     hint(text) {
@@ -510,7 +527,7 @@
       })());
     }
 
-    /** ...and back out to where you were: backTo, or else (over the forest's gate) the kingdom, or else your class's landing place, biomeX along (js/game/states/biome-state.js). */
+    /** ...and back out to where you were: backTo, or else (over the forest's gate) the kingdom or the far side of it, or else your class's landing place, biomeX along (js/game/states/biome-state.js). */
     recallOut() {
       const g = this.game, p = this.player, v = this.vfx, play = this;
       this.recalling = true;
@@ -536,7 +553,8 @@
         play.save();
         const st = play.hero.story;
         if (play.backTo) g.states.change(play.backTo.state, Object.assign({ slot: play.slot, recalled: true }, play.backTo.params));
-        else if (st.kingdom) g.states.change('kingdom', { slot: play.slot, recalled: true, outside: !!st.escaped }); // (over the forest's gate: no way back to it)
+        else if (st.escaped) g.states.change('backwoods', { slot: play.slot, recalled: true }); // (round the back of the kingdom)
+        else if (st.kingdom) g.states.change('kingdom', { slot: play.slot }); // (over the forest's gate: no way back to it)
         else g.states.change(NT.Hero.biome(play.slot.classId), { slot: play.slot, x: play.biomeX, recalled: true });
       })());
     }
@@ -609,23 +627,23 @@
     }
 
     openPause() {
-      if (this.top() || this.leaving) return;
+      if (this.top() || this.leaving || this.death.on) return;
       this.save();
       this.game.screens.push(new NT.PauseScreen(this.game, this));
     }
 
     openInventory() {
-      if (this.top() || this.leaving) return;
+      if (this.top() || this.leaving || this.death.on) return;
       this.game.screens.push(new NT.InventoryScreen(this.game, this));
     }
 
     openAdmin() {
-      if (this.top() || this.leaving) return;
+      if (this.top() || this.leaving || this.death.on) return;
       this.game.screens.push(new NT.AdminScreen(this.game, this));
     }
 
     openSkills() {
-      if (this.top() || this.leaving) return;
+      if (this.top() || this.leaving || this.death.on) return;
       this.game.screens.push(new NT.SkillTreeScreen(this.game, this));
     }
 
@@ -680,6 +698,7 @@
         this.player.update(sdt);
         this.dummy.update(sdt);
         this.breakout.update(sdt);
+        if (this.pal) this.pal.update(sdt);
         let w = 0;
         for (const pr of this.projectiles) if (pr.update(sdt)) this.projectiles[w++] = pr;
         this.projectiles.length = w;
@@ -759,6 +778,7 @@
       this.breakout.renderActors(ctx, ox, oy);
       for (const pr of this.projectiles) pr.render(ctx, ox, oy);
       this.vfx.render(ctx, ox, oy, 'trail');
+      if (this.pal) this.pal.render(ctx, ox, oy);
       this.player.render(ctx, ox, oy);
       this.vfx.render(ctx, ox, oy, 'front');
       this.level.renderLighting(ctx, ox, oy, this.breakout.lights([{ x: this.player.x, y: this.player.y - 16, k: 0.55 }]));

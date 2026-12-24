@@ -32,23 +32,27 @@
  *                  everyone near jumps ("oh, shit!"), and the two guards are in at the edge of the screen: one of them
  *                  shouts it ("get him!" - or, the next time, the other one: "i see him! get him!"; turn about), and
  *                  they're at you, flat out (RUSH). Nearly on you, you scream ("ahhh!") - and they jump on you, the
- *                  both of them, the new one flat out across you, the old hand sat on top of him (pileOn). Back to the
- *                  arch - or to the last of the CHECKPOINTS you'd got past (the bakery, the fountain, the pot stall,
- *                  the fish stall)
+ *                  both of them, the new one flat out across you, the old hand sat on top of him (pileOn). They've
+ *                  hardly landed and you're up again (BACK_UP), back at the arch - or at the last of the CHECKPOINTS
+ *                  you'd got past (the bakery, the fountain, the pot stall, the fish stall)
  *   the district   past the market it's quiet: the castle district and its gardens, the kingdom's own music
- *                  (kingdomMusic), and you walk normally. No going back the way you came. The castle at the end of it
+ *                  (kingdomMusic), and you walk normally. There's nobody up here - the guards, the whole market, even
+ *                  the people a long way off: gone (toDistrict; anyone you can still see hurries off the way you came).
+ *                  No going back the way you came. The castle at the end of it
  *   the hall       in at its door, through its hall, out of the door at the far end - and you bolt it behind you
  *                  ("phew, no more hiding!")
  *   the grounds    the castle's training grounds ("woah! a whole training ground?" "i can just tell this is a rich
  *                  kingdom."). Then something hits the door you bolted. Again. And it's in pieces, a guard in it - the
  *                  big one ("hey, put your hands up!"). "oh, come on!" Run: to the iron gate at the far end, and [jump]
- *                  at it to go over. If he catches you first, it's all of it again, from the gate you came in over
- *   outside        over, and down the other side: out in the forest again, the kingdom's wall behind you and him at
- *                  the bars of the gate, shaking his fist. For now, that's where it stops (story.escaped).
+ *                  at it to go over. If he gets near enough first (CHASE.leap), he's on you: off the ground at your back,
+ *                  and you're flat on your front in the sand with him on top of you. Close up, the handcuffs go on
+ *                  (js/art/elves/cuffs.js) - then you're stood up and marched off, and it's all of it again, from the gate
+ *                  you came in over
+ *   and out        over it, and that's you out of here: down the other side, and on (js/game/states/backwoods-state.js)
  *
- * story.kingdom is set once you're in, story.escaped once you're out. Nothing in between is kept: a save continued
- * picks up just down off the gate (or, out, outside). The recall only works outside (the flash would give you away in
- * there). You can't fight in here (play.unarmed: js/game/play/player.js) and nothing can hurt you - being caught is
+ * story.kingdom is set once you're in. Nothing in here is kept: a save continued picks up just down off the gate (once
+ * you're out - story.escaped - it's the other side of it). The recall doesn't work in here (the flash would give you
+ * away). You can't fight in here (play.unarmed: js/game/play/player.js) and nothing can hurt you - being caught is
  * what there is. Hold [pause] to skip a cutscene, and being caught. Whoever's talking, it's in the dialogue box along the
  * top of the screen in here (box.top), and so are the tips: the street's down where they usually go. (Small writing gets
  * something dark behind it - renderPlate - or you'd never read it over the leaves.)
@@ -58,8 +62,8 @@
 
   const { Ease, clamp, rand, pick, approach, lerp } = NT.Utils;
   const W = NT.Config.width;
-  const Kg = NT.Kingdom, AT = Kg.AT, OUT = Kg.OUT, FLOOR = Kg.FLOOR;
-  const V = NT.KingdomViews, HALL = V.HALL, GROUNDS = V.GROUNDS;
+  const Kg = NT.Kingdom, AT = Kg.AT, FLOOR = Kg.FLOOR;
+  const V = NT.KingdomViews, HALL = NT.CastleHall.HALL, GROUNDS = NT.CastleGrounds.GROUNDS;
 
   // how you go about: creeping in (slowly), then sneaking (a little quicker; hold [down] to duck - behind something,
   // that's you out of sight). rate: how fast the steps go, at full speed
@@ -69,11 +73,10 @@
   // someone's eyeline than you could walk it; not so quick you can roll the whole way, or outrun the big one with it
   const ROLL = { speed: 250, time: 0.3, rise: 0.18, cool: 0.62 };
   const PEEK = 4; // (in a house: how far the door's left open, px - a crack to look out of)
-  // what your feet sound like and kick up, where (the town's cobbles and the castle's floors; the grounds' sand; moss)
+  // what your feet sound like and kick up, where (the town's cobbles and the castle's floors; the grounds' sand)
   const FEET = {
     town: { step: 'rockStep', land: 'rockLand', dust: ['#ddd4bd', '#bcb098', '#918672'], debris: ['#ddd4bd', '#aa9e86', '#6f6656'] },
     grounds: { step: 'sandStep', land: 'sandLand', dust: ['#efdcae', '#d6bf8a', '#b39a68'], debris: ['#efdcae', '#c9ae7a', '#8f7650'] },
-    outside: { step: 'grassStep', land: 'grassLand', dust: NT.Forest.DUST, debris: NT.Forest.DEBRIS },
   };
 
   // the guards' rounds, once they've split up: up and down their street, a look about at each end (and on the way,
@@ -134,26 +137,29 @@
       { who: 0, at: 0.3, sec: 0.62, up: 74, x: -7, y: -15, pose: 'pileSit' },
     ],
   };
-  const CHASE = { pace: 1 }; // the big one, after you: this much of your speed (you can't outrun him - you've a start on him)
+  // ...and flat on the street under the pair of them, you're back up at once: how long you're under them, how long it's
+  // black, how long it takes to come back (you can already move), s
+  const BACK_UP = { flat: 0.24, black: 0.06, sec: 0.22 };
+  // the big one, after you: this much of your speed (you can't outrun him - you've a start on him); how near he has to get
+  // before he jumps on you (px), how long he's in the air (s), how high; how far the two of you slide
+  const CHASE = { pace: 1, leap: 42, air: 0.28, up: 24, slide: 34 };
   // the parts you can skip (with [pause] held): the cutscenes, and being caught
-  const SKIPPABLE = new Set(['arrive', 'guards', 'crowd', 'caught', 'seen', 'lock', 'grounds', 'collared', 'outside']);
+  const SKIPPABLE = new Set(['arrive', 'guards', 'crowd', 'caught', 'seen', 'lock', 'grounds', 'cuffed']);
   const CAUGHT = {
     guard: ['caught. you\'re back round the corner, and they\'re back on their rounds.', 'seen. back to the start of their street.'],
     folk: ['screamed at, jumped on. back to {where}.', 'two guards. on top of you. back to {where}, a little flatter.'],
-    all: ['caught. all of it again, from the gate.', 'collared. back to the gate, and all of it again.'],
+    all: ['handcuffed. all of it again, from the gate.', 'jumped on, cuffed, marched off. back to the gate, and all of it again.'],
   };
 
   class KingdomState extends NT.BiomeState {
-    /** params: { slot, arrive (over the gate, just now), outside (back by the recall: out past the back gate), recalled } */
+    /** params: { slot, arrive (over the gate, just now) } */
     enter(params) {
       const g = this.game;
       this.scene = NT.KingdomScene;
       this.slot = params.slot;
       this.hero = new NT.Hero(params.slot);
       this.gender = this.slot.gender;
-      const st = this.hero.story;
-      st.kingdom = true;
-      const outside = !!params.outside || (st.escaped && !params.arrive);
+      this.hero.story.kingdom = true;
       this.level = new Kg(g);
       this.vfx = new NT.VFX(g);
       this.sounds = { step: 'rockStep', land: 'rockLand' };
@@ -171,7 +177,7 @@
       this.unarmed = true; // (no fighting in here)
       this.gait = null;
       // where you are in it: 'lane' (creeping in), 'watch' (the guards' street), 'market', 'district', 'hall', 'grounds',
-      // 'chase', 'over' (going over the back gate), 'out'
+      // 'chase', 'over' (going over the back gate)
       this.part = 'lane';
       this.met = false; // the guards seen talking
       this.marketSeen = false; // ...and the market
@@ -188,6 +194,7 @@
       this.speaker = 'g1'; // the guard that's talking
       this.shouts = 0; // how many times they've been called on you in the market (they take it in turns to say it)
       this.floored = false; // (flat on the street, a pair of guards on top of you: drawn over whatever you were behind)
+      this.closeUp = null; // (the handcuffs going on: { t }, seconds into it - over everything)
       this.looks = 0; // how many times somebody's come to look for you (the first couple, you're told what's up)
       this.player = new NT.Player(this, this.hero, AT.land, FLOOR);
       this.hud = new NT.HUD(this);
@@ -229,13 +236,14 @@
       this.setGait();
       this.feet();
       this.save();
-      this.script = g.scripts.start(outside ? this.resumeOutside(!!params.recalled) : params.arrive ? this.arrive() : this.resume());
+      this.script = g.scripts.start(params.arrive ? this.arrive() : this.resume());
     }
 
     exit() {
       const g = this.game;
       g.audio.music.stop(0.6);
       g.audio.music.setDuck(1);
+      NT.CuffsArt.clear();
       super.exit();
     }
 
@@ -260,7 +268,7 @@
       });
       for (const e of this.guards) each(e, ['nod', 'salute', 'alert', 'shout', 'run', 'ready', 'pounce', 'pileOn', 'pileSit', 'wonder', 'peer', 'tryDoor', 'shrug']);
       for (const e of this.folk) each(e, ['idle', 'walk'].concat(e.routine.map((s) => s.anim).filter(Boolean), ['startle', 'scream', 'cower', 'flee'], e.blind ? [] : ['wonder', 'peer', 'tryDoor', 'shrug']));
-      each(this.g3, ['idle', 'run', 'bash', 'handsUp', 'grab', 'rattle', 'shakeFist', 'walk']);
+      each(this.g3, ['idle', 'run', 'bash', 'handsUp', 'pounce', 'pin', 'cuffing', 'hold', 'march', 'walk']);
     }
 
     /** Before they've been seen: the two of them, round the corner, talking. */
@@ -436,34 +444,6 @@
       this.release();
     }
 
-    /** Out past the back gate again (a save continued, or back by the recall). */
-    *resumeOutside(recalled) {
-      const g = this.game, p = this.player, v = this.vfx;
-      this.freeze('resume');
-      this.level.setArea('outside');
-      this.part = 'out';
-      this.feet();
-      this.placeYou(OUT.land + 30, 1);
-      p.setAnim('idle', true);
-      this.music(null);
-      if (recalled) {
-        g.fadeColor = '#ffffff';
-        g.fade = 1;
-        yield 0.12;
-        g.audio.play('recallArrive');
-        g.tweens.to(g, { fade: 0 }, 0.5, { ease: Ease.outQuad, onComplete: () => (g.fadeColor = '#000000') });
-        v.add(new NT.VFX.GroundRing(p.x, p.y, 26, 0.5, '#7cf0e0', 2));
-        v.twinkle(p.x, p.y - 20, 16, ['#ffffff', '#7cf0e0'], 12);
-        yield 0.4;
-      } else {
-        g.fadeColor = '#000000';
-        g.fade = 1;
-        yield 0.3;
-        yield* this.fadeIn(0.8);
-      }
-      this.release();
-    }
-
     // --- beats -----------------------------------------------------------------------------------
 
     /** A beat starts now (stopped where you are: freeze), and runs (gen). */
@@ -505,11 +485,11 @@
 
     /** What your feet sound like here (and kick up); the forest round about, where you can hear it. */
     feet() {
-      const a = this.level.area, f = FEET[a === 'grounds' ? 'grounds' : a === 'outside' ? 'outside' : 'town'];
+      const a = this.level.area, f = FEET[a === 'grounds' ? 'grounds' : 'town'];
       this.sounds = { step: f.step, land: f.land };
       this.vfx.dustColor = f.dust;
       this.vfx.debrisColor = f.debris;
-      this.game.audio.ambient(a === 'town' || a === 'grounds' || a === 'outside', 'forest');
+      this.game.audio.ambient(a === 'town' || a === 'grounds', 'forest');
     }
 
     /** (Past the market, there's no going back into it.) */
@@ -854,11 +834,14 @@
       const spot = this.openGround(p.x);
       for (const o of [e, ...near]) if (!o.behind && o.x > p.x - 20 && Math.abs(o.x - spot) < 52) o.walkTo(spot + 66 + (o === e ? 0 : 20), 120, 'flee');
       yield* this.guardsRush(spot);
-      yield* this.fadeOut(0.5);
+      // ...and that's that: straight back up, wherever it's back to (there's no lying about under them)
+      g.fadeColor = '#000000';
+      g.fade = 1;
       this.box.hide();
+      g.audio.voice.stop();
       this.resetMarket();
-      yield 0.3;
-      yield* this.fadeIn(0.7);
+      yield BACK_UP.black;
+      g.tweens.to(g, { fade: 0 }, BACK_UP.sec, { ease: Ease.outQuad });
       g.toasts.show(this.whereBack(), { duration: 3.5 });
       this.release();
     }
@@ -938,7 +921,7 @@
             e.pose('pounce');
             g.audio.play('leapAt');
             v.dust(e.x, FLOOR, 5, { spread: 6, up: 18 });
-            if (j.who === 1) this.bits.push({ canvas: NT.ElfGuards.dropped(), x: e.x + 8, y: FLOOR - 16, vx: 34, vy: -90, time: 0, rest: false }); // (his spear)
+            if (j.who === 1) this.letGo(NT.ElfGuards.LOOKS.g2.weapon, e.x + 8, FLOOR - 16, 34, -90); // (his spear)
           }
           // up, and hanging there a moment - and down
           const u = Math.min(1, (t - j.at) / j.sec), h = u < 0.6 ? 1 - Math.pow(1 - u / 0.6, 2.4) : 1 - Math.pow((u - 0.6) / 0.4, 2);
@@ -949,15 +932,7 @@
           this.landOn(e, j);
         }
       }
-      // and there you are. A hand comes out from under them, and slaps the cobbles: all right, all right
-      const slap = p.rig.anim('dogpile').marks.slap / 60;
-      yield slap;
-      for (let i = 0; i < 3; i++) {
-        g.audio.play('slapGround');
-        v.dust(p.x + 18, FLOOR, 2, { spread: 3, up: 8 });
-        yield 14 / 60;
-      }
-      yield 0.55;
+      yield BACK_UP.flat; // (and there you are: long enough to see it)
     }
 
     /** One of them, landed on you (the second one, on top of the first). */
@@ -994,14 +969,15 @@
       this.placeYou(this.marketFrom.from, 1);
     }
 
-    /** Past the market: quiet. The kingdom's own music, and you can walk like anyone. */
+    /** Past the market: quiet - nobody about, up here by the castle. The kingdom's own music, and you can walk like anyone. */
     toDistrict() {
       this.part = 'district';
       this.setGait();
       this.bounds();
       this.music('kingdom');
       this.tip = null;
-      for (const e of this.folk) e.doubt = 0;
+      for (const e of this.elves) e.leave();
+      this.level.street.quiet = true;
     }
 
     // --- the castle -----------------------------------------------------------------------------------
@@ -1068,6 +1044,9 @@
       this.level.setArea('grounds');
       this.part = 'grounds';
       this.feet();
+      // (the close-up of the handcuffs going on, painted ahead of time: a picture a frame from here on)
+      const look = this.hero.look();
+      for (let i = 0; i < NT.CuffsArt.FRAMES; i++) this.warmQueue.push([{ warm: () => NT.CuffsArt.frame(look, i) }, '']);
     }
 
     /** The training grounds, taken in. Then something hits the door you bolted. */
@@ -1154,26 +1133,107 @@
         this.begin('vault', this.vaultScene());
         return;
       }
-      if (Math.abs(p.x - e.x) < 16 && p.y > FLOOR - 26) {
+      if (Math.abs(p.x - e.x) < CHASE.leap && p.y > FLOOR - 34) {
         this.chase = null;
-        this.begin('collared', this.caughtByG3());
+        this.begin('cuffed', this.caughtByG3());
       }
     }
 
-    /** Collared. All of it again, from the gate. */
+    /** Somebody's weapon, let go of: it goes flying, and lies where it lands. */
+    letGo(weapon, x, y, vx, vy) {
+      if (weapon) this.bits.push({ canvas: NT.ElfGuards.loose(weapon), x, y, vx, vy, time: 0, rest: false });
+    }
+
+    /**
+     * Got you. He's off the ground at your back, and you're down, flat on your front, the pair of you ploughing along the
+     * sand; a knee in your back, your wrists pulled round behind you - close up, the cuffs go on, one and then the other -
+     * and you're up on your feet and marched off. All of it again, from the gate.
+     */
     *caughtByG3() {
-      const g = this.game, p = this.player, e = this.g3;
+      const g = this.game, p = this.player, e = this.g3, v = this.vfx, dir = p.x >= e.x ? 1 : -1;
       this.tip = null;
+      // at you: you're still running, and he's in the air
+      const from = e.x, to = clamp(p.x + dir * 20, this.level.minX + 40, this.level.maxX - 6);
       e.walk = null;
-      e.facing = p.x >= e.x ? 1 : -1;
-      e.pose('grab');
-      p.setAnim('collared', true);
+      e.over = true;
+      e.facing = dir;
+      e.pose('pounce');
+      this.letGo(NT.ElfGuards.LOOKS.g3.weapon, e.x - dir * 4, FLOOR - 22, -dir * 26, -120);
+      p.facing = dir;
+      p.pinned = true;
+      p.setAnim('run', true);
+      g.audio.play('leapAt');
+      v.label(p.x, p.y - 46, '!!', '#ff5a3a', true);
+      g.tweens.to(p.body, { x: to, y: FLOOR }, CHASE.air, { ease: Ease.linear });
+      for (let t = 0; t < CHASE.air;) {
+        t += yield null;
+        const u = Math.min(1, t / CHASE.air);
+        e.x = lerp(from, to - dir * 5, u);
+        e.y = FLOOR - 9 * u - CHASE.up * 4 * u * (1 - u);
+      }
+      // ...and down
+      p.body.x = to;
+      p.setAnim('tackled', true);
+      this.letGo(this.hero.look().weapon, p.x + dir * 12, FLOOR - 18, dir * 130, -130);
+      g.audio.play('pileOn', { heavy: true });
+      g.audio.play('sandLand');
+      g.camera.shake(0.42);
+      v.quake(p.x, FLOOR, { r: 46 });
+      v.dust(p.x, FLOOR, 12, { spread: 24, up: 30 });
+      const end = clamp(to + dir * CHASE.slide, this.level.minX + 40, this.level.maxX + 14);
+      for (let t = 0, puff = 0; t < 0.36;) {
+        const dt = yield null;
+        t += dt;
+        p.body.x = lerp(to, end, 1 - Math.pow(1 - Math.min(1, t / 0.36), 2));
+        e.x = p.x - dir * 5;
+        e.y = FLOOR - 7;
+        if ((puff -= dt) > 0) continue;
+        puff = 0.03;
+        v.dust(p.x + dir * 16, FLOOR, 2, { spread: 5, up: 22 });
+      }
+      // a knee in your back; your wrists
+      e.x = p.x - dir * 11;
+      e.y = FLOOR - 3;
+      e.pose('pin');
+      p.setAnim('pinned', true);
+      yield 0.3;
+      p.setAnim('wrists', true);
+      e.pose('cuffing');
       g.audio.play('collarGrab');
-      yield 1;
-      yield* this.fadeOut(0.6);
+      yield 0.28;
+      // clack. clack
+      const A = NT.CuffsArt;
+      this.closeUp = { t: 0 };
+      for (let i = -1; this.closeUp.t < A.LENGTH;) {
+        const at = A.stepAt(this.closeUp.t);
+        if (at.i !== i) {
+          i = at.i;
+          if (at.step.clack) g.audio.play('cuffClack');
+          if (at.step.tug) g.audio.play('cuffTug');
+        }
+        this.closeUp.t += yield null;
+      }
+      this.closeUp = null;
+      // up you get - and off with you
+      p.facing = -1;
+      p.setAnim('cuffed', true);
+      e.x = p.x + 19;
+      e.y = FLOOR;
+      e.facing = -1;
+      e.pose('hold');
+      yield 0.34;
+      p.setAnim('cuffedWalk', true);
+      e.pose('march');
+      g.audio.play('chainClink', { volume: 0.8 });
+      g.tweens.to(p.body, { x: p.x - 52 }, 1.3, { ease: Ease.linear });
+      g.tweens.to(e, { x: e.x - 52 }, 1.3, { ease: Ease.linear });
+      yield 0.36;
+      yield* this.fadeOut(0.45);
+      g.tweens.kill(e);
+      g.tweens.kill(p.body);
       this.restartAll();
-      yield 0.4;
-      yield* this.fadeIn(0.7);
+      yield 0.12;
+      g.tweens.to(g, { fade: 0 }, 0.35, { ease: Ease.outQuad });
       g.toasts.show(pick(CAUGHT.all), { duration: 4 });
       this.release();
     }
@@ -1185,11 +1245,13 @@
       lv.door = 'shut';
       this.bits = [];
       this.outOfHouse();
+      lv.street.quiet = false;
       this.met = false;
       this.marketSeen = false;
       this.marketFrom = ARCH;
       this.part = 'lane';
       this.chase = null;
+      this.closeUp = null;
       e.reset();
       e.away = true;
       e.script = true;
@@ -1222,57 +1284,9 @@
       g.audio.play('whoosh', { dur: 0.3 });
       g.tweens.to(p.body, { x: GROUNDS.gate + 24, y: FLOOR - 26 }, 0.32, { ease: Ease.inQuad });
       yield* this.fadeOut(0.32);
-      yield* this.outsideScene();
-    }
-
-    /** Out: down the far side of the gate into the forest - and him at the bars, too late. That's it, for now. */
-    *outsideScene() {
-      const g = this.game, p = this.player, lv = this.level, e = this.g3, v = this.vfx, st = this.hero.story;
-      this.beat = 'outside';
-      lv.setArea('outside');
-      this.part = 'out';
-      this.chase = null;
-      this.bits = [];
-      this.feet();
-      this.music(null);
-      this.camX = 0;
-      p.pinned = true;
-      p.facing = 1;
-      p.body.x = OUT.gate + 10;
-      p.body.y = OUT.floor - 66;
-      p.setAnim('jumpFall', true);
-      e.away = false;
-      e.walk = null;
-      e.x = OUT.gate - 40;
-      e.facing = 1;
-      e.walkTo(OUT.gate + 4, 150, 'run');
-      yield 0.15;
-      g.tweens.to(g, { fade: 0 }, 0.35, { ease: Ease.outQuad });
-      const down = g.tweens.to(p.body, { x: OUT.land, y: OUT.floor }, 0.36, { ease: Ease.inQuad });
-      yield () => down.done;
-      p.pinned = false;
-      p.body.vy = 0;
-      p.setAnim('land', true);
-      g.audio.play('grassLand');
-      v.dust(p.x, OUT.floor, 8, { spread: 9, up: 18 });
-      st.escaped = true;
-      this.save();
-      yield 0.35;
-      // ...him, at the bars
-      yield () => !e.walk;
-      e.pose('rattle');
-      for (let i = 0; i < 5; i++) this.later(i * 0.24, () => g.audio.play('gateRattle'));
-      p.facing = -1;
-      p.setAnim('idle', true);
-      yield 1.4;
-      e.pose('shakeFist');
-      yield 1.5;
-      // ...and off he goes, to tell someone
-      e.walkTo(OUT.gate - 70, 36, 'walk');
-      yield 1.6;
-      e.away = true;
-      p.facing = 1;
-      this.release();
+      // (and down the other side of it, in the forest: js/game/states/backwoods-state.js)
+      this.leaving = true;
+      g.states.change('backwoods', { slot: this.slot, arrive: true });
     }
 
     // --- you, at things --------------------------------------------------------------------------
@@ -1302,36 +1316,10 @@
       return false;
     }
 
-    /** The recall: only outside (in there, the flash would give you away) - and back out there after. */
+    /** The recall: not in here (the flash would give you away). */
     recall() {
-      const g = this.game, p = this.player, self = this;
-      if (this.level.area !== 'outside' && !this.leaving) {
-        g.audio.play('error');
-        g.toasts.show('not in here. the flash would give you away.');
-        return;
-      }
-      if (this.recalling || this.cutscene || this.leaving || !p.control) {
-        g.audio.play('error');
-        g.toasts.show('the recall won\'t work right now.');
-        return;
-      }
-      this.recalling = true;
-      p.control = false;
-      p.body.vx = 0;
-      p.toFree();
-      p.state = 'scripted';
-      p.setAnim('idle', true);
-      g.audio.play('recallCharge');
-      g.scripts.start((function* () {
-        self.vfx.add(new NT.VFX.GroundRing(p.x, p.y, 20, 0.6, '#7cf0e0', 2));
-        yield 0.6;
-        g.fadeColor = '#ffffff';
-        const out = g.tweens.to(g, { fade: 1 }, 0.18, { ease: Ease.inQuad });
-        yield () => out.done;
-        self.leaving = true;
-        self.save();
-        g.states.change('play', { slot: self.slot, recalled: true, backTo: { state: 'kingdom', params: { outside: true } } });
-      })());
+      this.game.audio.play('error');
+      this.game.toasts.show('not in here. the flash would give you away.');
     }
 
     // --- skipping ---------------------------------------------------------------------------------
@@ -1343,7 +1331,7 @@
     /** Hold [pause]: to the end of whatever's on. */
     skip() {
       if (!this.skippable()) return;
-      const g = this.game, p = this.player, lv = this.level, beat = this.beat, st = this.hero.story;
+      const g = this.game, p = this.player, lv = this.level, beat = this.beat;
       g.scripts.stop(this.script);
       g.audio.voice.stop();
       this.box.hide();
@@ -1388,15 +1376,10 @@
         e.x = GROUNDS.door + 18;
         e.facing = 1;
         this.startChase();
-      } else if (beat === 'collared') {
+      } else if (beat === 'cuffed') {
+        g.tweens.kill(this.g3);
         this.restartAll();
         g.toasts.show(pick(CAUGHT.all), { duration: 4 });
-      } else if (beat === 'outside') {
-        this.g3.away = true;
-        this.g3.walk = null;
-        this.placeYou(OUT.land, 1);
-        st.escaped = true;
-        this.save();
       }
       this.setGait();
       this.release();
@@ -1485,13 +1468,8 @@
     }
 
     updateCamera(dt) {
-      const lv = this.level;
       if (this.cam) {
         this.camX = this.cam.x;
-        return;
-      }
-      if (lv.area === 'outside') {
-        this.camX = lv.camMin;
         return;
       }
       this.camX += (this.followX() - this.camX) * Math.min(1, dt * 4.5);
@@ -1513,17 +1491,14 @@
         for (const e of this.guards) if (e.over && seen(e)) e.renderShadow(ctx, ox, oy);
       } else if (area === 'grounds') {
         this.renderBits(ctx, ox, oy);
-      } else if (area === 'outside') {
-        lv.renderOutsideWall(ctx, sx, sy);
-        this.renderBehindBars(ctx, ox, oy);
-        lv.renderOutsideGate(ctx, sx, sy);
       }
       this.vfx.render(ctx, ox, oy, 'back');
       this.vfx.render(ctx, ox, oy, 'trail'); // (the guards, that fast)
       if (area === 'town') for (const e of this.elves) if (!e.behind && !e.over && seen(e)) e.render(ctx, ox, oy);
-      if (area === 'grounds' && seen(this.g3)) this.g3.render(ctx, ox, oy);
+      if (area === 'grounds' && !this.g3.over && seen(this.g3)) this.g3.render(ctx, ox, oy);
       if (this.doorway) this.renderInDoorway(ctx, ox, oy);
       else if (!this.inside && !this.floored) p.render(ctx, ox, oy);
+      if (area === 'grounds' && this.g3.over && seen(this.g3)) this.g3.render(ctx, ox, oy); // (on top of you)
       this.vfx.render(ctx, ox, oy, 'front');
       lv.renderFront(ctx, camX, sx, sy);
       // jumped on: you, flat out, in front of whatever you were stood behind - and them, on top (g2 first: g1's sat on him)
@@ -1562,21 +1537,13 @@
       ctx.restore();
     }
 
-    /** Outside: him, through the bars of the gate (on the grounds' side of it - only what the gate shows of him). */
-    renderBehindBars(ctx, ox, oy) {
-      const e = this.g3;
-      if (e.away) return;
-      const g = V.backGate(), gx = OUT.gate - (g.width >> 1);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(gx + 4 + ox, OUT.floor - 70 + oy, g.width - 8, 70);
-      ctx.clip();
-      e.render(ctx, ox, oy + (OUT.floor - 2 - e.y));
-      ctx.restore();
-    }
-
     renderUI(ctx) {
       const g = this.game, K = NT.UITheme.COLORS, font = NT.Fonts.small;
+      if (this.closeUp) {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, W, NT.Config.height);
+        NT.CuffsArt.render(ctx, this.hero.look(), this.closeUp.t, 0, (NT.Config.height >> 1) - NT.CuffsArt.H);
+      }
       this.hud.renderPrompt(ctx); // (the rest of the HUD stays away in here)
       if (this.title) this.renderTitle(ctx);
       this.box.render(ctx);

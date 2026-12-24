@@ -501,7 +501,7 @@
       if (this.hostile && p && p.state !== 'ko') {
         const hit = segmentHits(x0, y0, this.x, this.y, p.hurtbox());
         if (hit) {
-          const result = p.takeHit({ amount: this.dmg, dir: this.dir, kb: 70, projectile: true, chip: 0.6, cold: !!this.cold });
+          const result = p.takeHit({ amount: this.dmg, dir: this.dir, kb: 70, projectile: true, chip: 0.6, cold: !!this.cold, by: this.shooter });
           if (result === 'miss') return true; // dashed straight through it
           if (result === 'deflect') {
             const perfect = p.hero.has('perfectDeflect');
@@ -585,7 +585,7 @@
       const box = { x: this.x - 3, y: this.y - 3, w: 6, h: 6 };
       const p = play.player;
       if (this.hostile && p && overlaps(box, p.hurtbox())) {
-        const result = p.takeHit({ amount: this.dmg, dir: Math.sign(this.vx) || 1, kb: 100, projectile: true });
+        const result = p.takeHit({ amount: this.dmg, dir: Math.sign(this.vx) || 1, kb: 100, projectile: true, by: this.dummy });
         if (result === 'deflect') {
           const perfect = p.hero.has('perfectDeflect');
           this.vx = -this.vx * (perfect ? 2 : 1.3);

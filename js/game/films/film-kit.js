@@ -11,12 +11,14 @@
  *   Light      a light map multiplied over a layer: the dark, round glows and painted light added in, shadows cut out
  *   Bits       things in the air: dust, sand, breath, sparks, drops
  *   flicker    a flame's (or a bulb's) flicker, 0.82-1, its own for each seed
+ *   daylight   for the ones out in the forest: daylight(keep) -> { bloom, shaft, corners }, painted once each and kept by
+ *              the film's own keep (warm light over everything; a shaft of it through the leaves; the corners shaded)
  */
 (function (NT) {
   'use strict';
 
   const { clamp, hash2 } = NT.Utils;
-  const { Color, Lighting } = NT;
+  const { Color, Lighting, PixelBuffer } = NT;
   const C = (h) => Color.toInt(h);
   const bayer = NT.PixelBuffer.bayer;
 
@@ -188,5 +190,40 @@
     return 0.86 + 0.07 * Math.sin(t * 13.1 + seed * 3) + 0.05 * Math.sin(t * 7.3 + seed * 5.7) + 0.04 * (noise2(t * 9, seed, 3) - 0.5) * 2;
   }
 
-  NT.FilmKit = { smooth, ints, rgb, r2, q, noise2, fbm, coarse, shadeAt, silhouette, tinted, castShadow, Light, Bits, flicker };
+  function daylight(keep) {
+    return {
+      /** Light over everything (added): warm, from up on the right. (Smooth: dots, over all that, are only fog.) */
+      bloom: () => keep('bloom', () => {
+        const w = 640, h = 360, c = NT.Sprite.canvas(w, h), g = c.getContext('2d'), G = g.createRadialGradient(w * 0.86, h * 0.08, 0, w * 0.86, h * 0.08, w * 0.95);
+        for (let i = 0; i <= 8; i++) {
+          const k = (1 - i / 8) ** 1.5;
+          G.addColorStop(i / 8, 'rgb(' + [168, 140, 77].map((v) => Math.round(v * k)).join(',') + ')');
+        }
+        g.fillStyle = G;
+        g.fillRect(0, 0, w, h);
+        return c;
+      }),
+      /** A shaft of sunlight (js/art/forest-art.js), its two ends faded away. */
+      shaft: (w, h, seed) => keep('shaft' + [w, h, seed], () => {
+        const src = NT.ForestArt.beam(w, h, seed), c = NT.Sprite.canvas(src.width, h), g = c.getContext('2d'), G = g.createLinearGradient(0, 0, 0, h);
+        for (const [at, a] of [[0, 0], [0.22, 1], [0.55, 0.9], [1, 0]]) G.addColorStop(at, 'rgba(0,0,0,' + a + ')');
+        g.drawImage(src, 0, 0);
+        g.globalCompositeOperation = 'destination-in';
+        g.fillStyle = G;
+        g.fillRect(0, 0, c.width, h);
+        return c;
+      }),
+      /** The corners, a little darker (multiplied): not the film state's own vignette, whose black dots show up in the daylight. */
+      corners: () => keep('corners', () => {
+        const w = 640, h = 360, b = new PixelBuffer(w, h), N = 14, R = Array.from({ length: N + 1 }, (_, i) => Color.toInt(Color.mix('#ffffff', '#6f9c98', i / N)));
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const d = Math.hypot(((x - w / 2) / (w / 2)) * 0.86, ((y - h / 2) / (h / 2)) * 0.78), k = clamp((d - 0.42) / 0.62, 0, 1) ** 1.4 * N;
+          b.set(x, y, R[Math.min(N, Math.floor(k) + (k % 1 > bayer(x, y) ? 1 : 0))]);
+        }
+        return b.toCanvas();
+      }),
+    };
+  }
+
+  NT.FilmKit = { smooth, ints, rgb, r2, q, noise2, fbm, coarse, shadeAt, silhouette, tinted, castShadow, Light, Bits, flicker, daylight };
 })(window.NT);

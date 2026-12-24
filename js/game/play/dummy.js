@@ -20,6 +20,7 @@
     constructor(play, x, y) {
       this.play = play;
       this.game = play.game;
+      this.kind = 'dummy';
       this.x = x;
       this.y = y;
       this.floorY = y;
@@ -254,7 +255,7 @@
           const box = { x: this.facing > 0 ? this.x + 4 : this.x - 34, y: this.y - 40, w: 30, h: 14 };
           if (NT.Physics.overlaps(box, p.hurtbox())) {
             this.punched = true;
-            const result = p.takeHit({ amount: 9, dir: this.facing, kb: 150 });
+            const result = p.takeHit({ amount: 9, dir: this.facing, kb: 150, by: this });
             if (result === 'parry') {
               this.leanV -= this.facing * 14;
               this.flash = 0.1;

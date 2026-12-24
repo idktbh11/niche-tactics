@@ -2,17 +2,25 @@
  * MenuState: the living background, the logo and the UI screens.
  * Pointer input goes to the top screen first; clicks the main menu doesn't
  * use fall through to the background scene (NPCs, the elk, etc.).
+ *
+ * It also listens to what's typed on the menu itself: "ost" gets you into
+ * the record room (js/game/states/ost-state.js). Nothing says so.
  */
 (function (NT) {
   'use strict';
 
+  const WORD = 'ost', PAUSE = 2; // (the seconds you can take between one letter and the next)
+
   class MenuState {
     constructor(game) {
       this.game = game;
+      this.typed = '';
+      this.typedAt = 0;
     }
 
     enter(params) {
       const g = this.game;
+      this.typed = '';
       g.camera.y = 0;
       g.camera.zoom = 1;
       if (params.intro) {
@@ -65,7 +73,24 @@
 
     key(code) {
       const top = this.game.screens.top;
+      if (code === 'KeyS' && top === this.game.menu && this.soFar().endsWith('o')) return; // (the s of the word, not down a button)
       if (top) top.key(code);
+    }
+
+    /** What's been typed on the menu lately. */
+    soFar() {
+      return this.game.time - this.typedAt < PAUSE ? this.typed : '';
+    }
+
+    text(chars) {
+      const g = this.game;
+      if (!g.menu.interactive) {
+        this.typed = '';
+        return;
+      }
+      this.typed = (this.soFar() + chars.toLowerCase()).slice(-WORD.length);
+      this.typedAt = g.time;
+      if (this.typed === WORD) g.openRecordRoom();
     }
 
     wheel(d) {

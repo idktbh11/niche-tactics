@@ -5,12 +5,19 @@
  *
  *   look(hero)          what you've got on, from the save: girl or boy (her hair, its colour), the winter coat (hood
  *                       up), the blanket, the jumpsuit, the hard hat (over the hood, if both: as on your sprite), the
- *                       wooden sword (in your right hand), the fighter's wraps (round your forearms and fists), the sun
- *                       mask (the desert: a rusty iron plate over your face, two panes of dark glass in it - your eyes
- *                       and brows show through them, dim - a filter can where a mouth would be, a strap round the back)
- *   front(look, pose, opts)   facing the camera. pose: { walk (0-1: how much), phase (radians round the step), turn
+ *                       wooden sword (in your right hand), the archer's bow (slung across your back, your arrows with
+ *                       it), the fighter's wraps (round your forearms and fists), the sun mask (the desert: a rusty iron
+ *                       plate over your face, two panes of dark glass in it - your eyes and brows show through them, dim -
+ *                       a filter can where a mouth would be, a strap round the back). look(hero, true): out in the sun -
+ *                       a warm white, your shadows blue instead of black (the other films are all in the dark)
+ *   front(look, pose, opts)   facing the camera. pose: { walk (0-1: how much), run (0-1: how much of one: knees up, elbows
+ *                       bent, both feet off the ground in between), phase (radians round the step), flat (0-1: your back
+ *                       up against something, your hands flat on it either side of you), turn
  *                       (-1 to 1: looking off to the left of the screen or the right), up (0-1: looking up), startle
- *                       (0-1), breath (0-1), and the look on your face: eyes ('open', 'serious' (the lids down a little,
+ *                       (0-1), breath (0-1), rail (holding on to one in front of you: how far down you it is, in units from
+ *                       the top - so it goes up as you come up over it; wide: how far out your hands are; they're not
+ *                       painted: grip(look, opts) is one of them, its fingers over the edge, to go on top of the rail),
+ *                       sat (sat down: no legs, from behind), and the look on your face: eyes ('open', 'serious' (the lids down a little,
  *                       intent), 'wide', 'shock' (wider, taller), 'tight' (squeezed shut: > <), 'shut'), brows (a name
  *                       in BROWS, or your own [[raise, tilt], [raise, tilt]]; none if not given), sweat, lines (shock
  *                       lines off your head), pale (the lines down your forehead when it's bad) }. No glint in your
@@ -42,29 +49,30 @@
   }
 
   const WHITE = '#b4c2da'; // (white, as it looks down here: the light's all blue)
+  const DAY = { white: '#ebe5d8', dark: '#28304a' }; // (...and out in the sun)
   const COAT = { shell: '#b8862c', fur: '#d8d2c4' };
   const TARTAN = { wool: '#b03a38', band: '#5a1c2c', line: '#e2cc8c' };
   const WOOD = '#8a6440';
   const HAT = '#d8a82a';
   const INK = C('#0a0812');
 
-  function lookOf(hero) {
+  function lookOf(hero, day = false) {
     const L = hero.look(), o = L.outfit || {}, hw = L.headwear || {};
-    const female = L.gender === 'female';
-    return {
+    const female = L.gender === 'female', white = day ? DAY.white : WHITE, blue = day ? 0 : 1; // (how much of the dark's blue is on your clothes)
+    return Object.assign({
       female,
       hair: female ? L.hairColor || '#6b4128' : null,
       coat: !!o.winterCoat,
       jumpsuit: o.topStyle === 'jumpsuit',
-      top: o.winterCoat ? WHITE : o.top ? Color.mix(o.top, '#7a90b8', 0.25) : WHITE,
-      collar: o.top2 ? Color.mix(o.top2, '#7a90b8', 0.25) : null,
-      shoes: o.shoes ? Color.mix(o.shoes, '#7a90b8', 0.2) : WHITE,
+      top: o.winterCoat ? white : o.top ? Color.mix(o.top, '#7a90b8', 0.25 * blue) : white,
+      collar: o.top2 ? Color.mix(o.top2, '#7a90b8', 0.25 * blue) : null,
+      shoes: o.shoes ? Color.mix(o.shoes, '#7a90b8', 0.2 * blue) : white,
       hardhat: hw.hat === 'hardhat',
       blanket: !!L.blanket,
       sword: L.weapon === 'woodSword',
       wraps: L.wraps ? L.wraps.slice() : null,
       mask: L.mask === 'sun',
-    };
+    }, day ? { day } : null, L.weapon === 'woodBow' ? { bow: true } : null);
   }
 
   // the sun mask's (as in the dialogue box: js/art/portraits.js)
@@ -73,18 +81,22 @@
 
   /** The figure's materials, in a relief. */
   function materials(R, look) {
+    const dark = look.day ? DAY.dark : undefined, day = look.day;
     return {
-      body: R.material('body', litRamp(WHITE, 7, '#ffffff', 0.6)),
-      top: R.material('top', litRamp(look.top, 7, '#ffffff', 0.6)),
-      collar: look.collar ? R.material('collar', litRamp(look.collar, 6, '#ffffff', 0.6)) : 0,
-      shoe: R.material('shoe', litRamp(look.shoes, 6, '#ffffff', 0.6)),
-      hair: look.hair ? R.material('hair', litRamp(Color.mix(look.hair, '#28304a', 0.3), 7, Color.mix(look.hair, '#e8f0ff', 0.45), 0.66), { shine: 0.22, gloss: 16 }) : 0,
+      body: R.material('body', litRamp(day ? DAY.white : WHITE, 7, '#ffffff', 0.6, dark)),
+      top: R.material('top', litRamp(look.top, 7, '#ffffff', 0.6, dark)),
+      collar: look.collar ? R.material('collar', litRamp(look.collar, 6, '#ffffff', 0.6, dark)) : 0,
+      shoe: R.material('shoe', litRamp(look.shoes, 6, '#ffffff', 0.6, dark)),
+      hair: look.hair ? R.material('hair', day ? litRamp(look.hair, 7, Color.mix(look.hair, '#fff0d0', 0.5), 0.6, '#1a1428') : litRamp(Color.mix(look.hair, '#28304a', 0.3), 7, Color.mix(look.hair, '#e8f0ff', 0.45), 0.66), { shine: 0.22, gloss: 16 }) : 0,
       shell: R.material('shell', litRamp(COAT.shell, 7, '#fff0c8', 0.62), { shine: 0.1, gloss: 6 }),
       fur: R.material('fur', litRamp(COAT.fur, 6, '#ffffff', 0.6)),
       wool: R.material('wool', litRamp(TARTAN.wool, 6, '#ffc8b4', 0.62)),
       band: R.material('band', litRamp(TARTAN.band, 6, '#d88a90', 0.62)),
       line: R.material('line', litRamp(TARTAN.line, 5, '#fff8e0', 0.62)),
       wood: R.material('wood', litRamp(WOOD, 6, '#ffe0b8', 0.62)),
+      string: look.bow ? R.material('string', litRamp('#e6dbc1', 4, '#ffffff', 0.6)) : 0,
+      hide: look.bow ? R.material('hide', litRamp('#7c4c2c', 6, '#e8b888', 0.6)) : 0,
+      feather: look.bow ? R.material('feather', litRamp('#4f9a52', 5, '#d8f4b0', 0.6)) : 0,
       hat: R.material('hat', litRamp(HAT, 7, '#fff6c8', 0.6), { shine: 0.4, gloss: 14 }),
       wrap: look.wraps ? R.material('wrap', litRamp(look.wraps[1], 6, '#ffe0c0', 0.6)) : 0,
       iron: look.mask ? R.material('iron', litRamp(MASK.iron, 7, '#c8a280', 0.76), { shine: 0.18, gloss: 10 }) : 0,
@@ -180,15 +192,35 @@
 
   // --- the pose: where everything is (in units: about 90 tall, x from the middle, y down from the top) --------
 
+  const ARM = [11.6, 11.2]; // (how long: down to the elbow, on to the hand)
+  /** Where the elbow is, between a shoulder and a hand that's holding something: bent out to the side it's on. */
+  function elbowAt(a, h, side) {
+    const dx = h[0] - a[0], dy = h[1] - a[1], far = Math.hypot(dx, dy) || 1, d = Math.min(far, ARM[0] + ARM[1] - 0.01);
+    const k = (ARM[0] ** 2 - ARM[1] ** 2 + d * d) / (2 * d), out = Math.sqrt(Math.max(0, ARM[0] ** 2 - k * k)), ux = dx / far, uy = dy / far;
+    const one = [a[0] + ux * k - uy * out, a[1] + uy * k + ux * out], two = [a[0] + ux * k + uy * out, a[1] + uy * k - ux * out];
+    return (one[0] - two[0]) * side > 0 ? one : two;
+  }
+
   function rig(look, p) {
-    const walk = p.walk || 0, th = p.phase || 0, st = p.startle || 0, br = p.breath || 0;
-    const sw = Math.sin(th) * walk, cw = Math.cos(th) * walk;
-    const bob = -Math.abs(Math.cos(th)) * 1.3 * walk - st * 3.5 - br * 0.6;
-    const sway = Math.sin(th) * 0.7 * walk;
+    const walk = p.walk || 0, run = p.run || 0, flat = p.flat || 0, th = p.phase || 0, st = p.startle || 0, br = p.breath || 0;
+    const sw = Math.sin(th) * walk, cw = Math.cos(th) * walk, sr = Math.sin(th) * run, cr = Math.cos(th) * run;
+    const bob = -Math.abs(Math.cos(th)) * (1.3 * walk + 4.6 * run) + 1.6 * run - st * 3.5 - br * 0.6;
+    const sway = Math.sin(th) * (0.7 * walk + 1.2 * run);
     const female = look.female;
     const legs = [-1, 1].map((side) => {
       const d = side < 0 ? sw : -sw; // (1: this foot's come forward, toward the camera)
       const lift = Math.max(0, side < 0 ? cw : -cw) * 3.4;
+      if (run) {
+        // (f: how far out in front of you it is, or behind; up: how much it's on its way forward - the knee driving up, the foot tucked up under)
+        const f = side < 0 ? sr : -sr, up = Math.max(0, side < 0 ? cr : -cr), fwd = Math.max(0, f), back = Math.max(0, -f);
+        return {
+          side, d: f,
+          hip: [side * 5.2 + sway, 67 + bob],
+          knee: [side * (6 + fwd * 0.8 + up * 0.6) + sway * 0.5, 80 - fwd * 6 - up * 6.4 + bob * 0.6],
+          foot: [side * (6.6 - up * 1.4 - back * 0.6), 94 + fwd * 1.6 - up * 13 - back * 8 + bob * 0.3],
+          size: 1 + f * 0.16,
+        };
+      }
       return {
         side, d,
         hip: [side * 5.2 + sway, 67 + bob],
@@ -203,17 +235,33 @@
       const shoulder = [side * 12.4 + sway, 43 + bob - st * 2.5];
       let hand = [side * (15.2 - fwd * 1.6) + sway, 64 + bob - fwd * 2.2 + back * 0.4];
       let elbow = [side * 15.4 + sway, 54 + bob - fwd * 0.8];
+      const to = (k, e, h) => {
+        elbow = [elbow[0] + (e[0] - elbow[0]) * k, elbow[1] + (e[1] - elbow[1]) * k];
+        hand = [hand[0] + (h[0] - hand[0]) * k, hand[1] + (h[1] - hand[1]) * k];
+      };
+      let size = 1 + d * 0.06;
+      if (run) {
+        // (bent at the elbow, and pumping: up in front of your chest, back past your hip)
+        const f = -(side < 0 ? Math.sin(th) : -Math.sin(th)), k = (f + 1) / 2;
+        to(run, [side * (18.4 - k * 1.4) + sway, 52.5 + k * 1.5 + bob], [side * (18 - k * 9.4) + sway, 60.5 - k * 16 + bob]);
+        size = 1 + f * run * 0.17;
+      }
+      if (flat) to(flat, [side * 18.4 + sway, 52 + bob], [side * 21.6 + sway, 62.5 + bob]);
+      if (p.rail != null) {
+        hand = [side * (p.wide || 17), p.rail];
+        return { side, d: 0, shoulder, elbow: elbowAt(shoulder, hand, side), hand, size: 1 };
+      }
       if (st) {
         // a flinch: elbows out, hands up by your shoulders
         hand = [hand[0] + (side * 17 - hand[0]) * st, hand[1] + (41 + bob - hand[1]) * st];
         elbow = [elbow[0] + (side * 20 - elbow[0]) * st, elbow[1] + (52 + bob - elbow[1]) * st];
       }
-      return { side, d, shoulder, elbow, hand, size: 1 + d * 0.06 };
+      return { side, d: run ? -(side < 0 ? sr : -sr) : d, shoulder, elbow, hand, size };
     });
     const turn = p.turn || 0, up = p.up || 0;
     return {
       walk, bob, sway, legs, arms, turn, up, st,
-      head: [sway + turn * 0.6, 25 + bob - up * 0.6 + st * 0.5],
+      head: [sway + turn * 0.6, 25 + bob - up * 0.6 + st * 0.5 + run * 1.4], // (running, you're leaning into it)
       torso: { top: 39 + bob - st * 2, waist: 58 + bob, hem: 68 + bob, sway },
       female,
     };
@@ -228,6 +276,7 @@
     const ox = w / 2, U = (v) => v * s;
     const X = (x) => ox + x * s, Y = (y) => y * s;
     const r = rig(look, pose);
+    r.back = back;
     const [hx, hy] = r.head;
     const coat = look.coat, hood = coat && !look.hardhat;
 
@@ -245,13 +294,15 @@
     };
 
     if (!back) {
+      if (look.bow) slung(R, M, X, Y, U, r);
       hairBack();
       hoodBack();
     }
 
     // legs, the one further back first
     const legs = r.legs.slice().sort((a, b) => a.d - b.d);
-    for (const L of legs) {
+    if (pose.sat) R.sphere(X(r.torso.sway), Y(r.torso.hem - 0.5), U(r.female ? 13 : 13.4), U(6.2), look.jumpsuit ? M.top : M.body, 0.1);
+    else for (const L of legs) {
       const legMat = look.jumpsuit ? M.top : M.body;
       R.limb(X(L.hip[0]), Y(L.hip[1]), X(L.knee[0]), Y(L.knee[1]), U(4.6 * L.size), U(4.1 * L.size), legMat);
       R.limb(X(L.knee[0]), Y(L.knee[1]), X(L.foot[0]), Y(L.foot[1] - 2.5), U(4.1 * L.size), U(3.5 * L.size), legMat);
@@ -288,6 +339,7 @@
       for (let y = py + 5; y < py + 26; y += 0.5) R.shade(X(px + lean * ((y - py) / 27) + 0.6), Y(y), 0.78); // (the ridge down it)
     };
     if (swordArm.d < 0) sword();
+    if (look.bow && !back) strap(R, M, X, Y, T, sx);
 
     // arms (sleeves: the coat's puffy), hands
     for (const A of r.arms) {
@@ -298,9 +350,9 @@
         wrapArm(R, M, X, Y, U, A.elbow, A.hand, rF, A.size); // (the fighter's: forearm and fist bound up)
         continue;
       }
-      R.limb(X(A.elbow[0]), Y(A.elbow[1]), X(A.hand[0]), Y(A.hand[1] - 2), U(rU * 0.94), U(rF), sleeve);
+      R.limb(X(A.elbow[0]), Y(A.elbow[1]), X(A.hand[0]), Y(A.hand[1] - (pose.rail != null ? 0 : 2)), U(rU * 0.94), U(rF), sleeve);
       if (coat) for (let k = -rF; k <= rF; k += 0.5) R.shade(X(A.hand[0] + k), Y(A.hand[1] - 2.6), 0.6); // (the cuff)
-      R.sphere(X(A.hand[0]), Y(A.hand[1]), U(3.4 * A.size), U(3.6 * A.size), M.body, 0.1);
+      if (pose.rail == null) R.sphere(X(A.hand[0]), Y(A.hand[1]), U(3.4 * A.size), U(3.6 * A.size), M.body, 0.1);
     }
     if (swordArm.d >= 0) sword();
 
@@ -336,6 +388,7 @@
       if (coat && !hood) R.sphere(X(sx), Y(T.top - 1), U(10), U(3.5), M.fur, 0.3); // (the hood down: the collar)
       if (look.mask && !hood) maskBack(R, M, X, Y, U, r);
       if (look.hardhat) hat(R, M, X, Y, U, hx, hy - hatHop(r.st));
+      if (look.bow) slung(R, M, X, Y, U, r);
     } else {
       R.sphere(X(hx), Y(hy), U(17), U(16), M.body, 0.08);
       if (look.hair && !hood) frontHair(R, M, X, Y, U, hx, hy, r.turn);
@@ -375,6 +428,74 @@
     const out = R.light({ ambient: L.ambient, gain: L.gain, lights, dither: opts.dither == null ? 0.45 : opts.dither, outline: opts.outline === false ? null : (c) => Color.darkenInt(c, 0.5) });
     // (and what the face wants to know, to go on over this: where your head is, what's where)
     return { buf: out, ax, ay, r, s, ox, w, h, mat: R.mat, ids: { body: M.body, hat: M.hat, fur: M.fur, glass: M.glass } };
+  }
+
+  /**
+   * The bow, slung across your back, and your arrows in their quiver by it (over your right shoulder: on the right,
+   * from behind - and what shows of them from the front's on the left).
+   */
+  function slung(R, M, X, Y, U, r, back = r.back) {
+    const m = back ? 1 : -1, sx = r.torso.sway, y0 = r.torso.top, at = (x, y) => [X(sx + m * x), Y(y0 + y)];
+    const limb = (a, b, ra, rb, mat) => R.limb(...at(...a), ...at(...b), U(ra), U(rb), mat);
+    // the quiver: leather, a band round it, the feathers of what's left in it
+    for (const [dx, dy] of [[-2.2, -2], [0.6, -3.4], [3.2, -1.6]]) {
+      limb([12 + dx, 3], [15 + dx * 1.2, -7 + dy], 0.5, 0.5, M.string);
+      R.poly([at(13.6 + dx * 1.1, -4 + dy), at(16.2 + dx * 1.2, -5 + dy), at(17.4 + dx * 1.2, -10.5 + dy), at(14.6 + dx * 1.2, -9.5 + dy)], M.feather, 'flat', [0.1, -0.2]);
+    }
+    limb([1, 27], [12.6, -1], 3.8, 4.4, M.hide);
+    for (const k of [0.12, 0.86]) for (let c = -4.6; c <= 4.6; c += 0.3) {
+      const x = 1 + 11.6 * k + c * 0.92, y = 27 - 28 * k + c * 0.38;
+      for (const d of [0, 0.7]) R.shade(...at(x, y + d), 0.6);
+    }
+    // the bow, the other way across: its belly out to the left, the string of it down your back
+    const P = [[13, 30], [3.5, 25.5], [-8.5, 12.5], [-15.4, -1], [-17, -13]], belly = (t) => {
+      const i = Math.min(P.length - 2, Math.floor(t * (P.length - 1))), u = t * (P.length - 1) - i, e = u * u * (3 - 2 * u);
+      return [P[i][0] + (P[i + 1][0] - P[i][0]) * u - Math.sin(t * Math.PI) * 3.4, P[i][1] + (P[i + 1][1] - P[i][1]) * (u * 0.5 + e * 0.5) + Math.sin(t * Math.PI) * 2.4];
+    };
+    limb([13, 30], [-17, -13], 0.5, 0.5, M.string);
+    for (let t = 0; t <= 1; t += 0.004) {
+      const a = belly(t), b = belly(Math.min(1, t + 0.02)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, th = 1 + Math.sin(t * Math.PI) * 0.8;
+      for (let c = -1; c <= 1; c += 0.2) R.set(X(sx + m * (a[0] + nx * c * th)), Y(y0 + a[1] + ny * c * th), Math.abs(t - 0.5) < 0.09 ? M.hide : M.wood, m * nx * c, ny * c, Math.sqrt(1 - c * c) + 0.1);
+    }
+  }
+
+  /** The quiver's strap, from the front: down across your chest. */
+  function strap(R, M, X, Y, T, sx) {
+    for (let t = 0; t <= 1; t += 0.01) for (let k = -1.3; k <= 1.3; k += 0.3) {
+      const x = X(sx - 9.4 + 17.6 * t + k * 0.7), y = Y(T.top + 1.4 + 23 * t - k * 0.7);
+      if (R.has(Math.floor(x), Math.floor(y))) R.set(Math.floor(x), Math.floor(y), M.hide, 0, k * -0.3, 0.9);
+    }
+  }
+
+  /** One of your hands over the edge of a rail, its fingers toward the camera (x: where it is along it, y: the rail's top). */
+  function paintGrip(look, opts) {
+    const s = opts.scale || 1, side = opts.side || 1, w = Math.ceil(16 * s), h = Math.ceil(16 * s), R = new Relief(w, h), M = materials(R, look), U = (v) => v * s;
+    const X = (x) => w / 2 + x * s, Y = (y) => (y + 7) * s, m = look.wraps ? M.wrap : M.body;
+    R.sphere(X(0), Y(-1.2), U(4.6), U(3.6), m, 0.1);
+    for (const [i, x] of [-3.3, -1.1, 1.1, 3.3].entries()) {
+      const len = [3.4, 4.4, 4.2, 3][side > 0 ? i : 3 - i];
+      R.limb(X(x), Y(-0.6), X(x * 1.04), Y(len), U(1.35), U(1.2), m);
+    }
+    for (const x of [-2.2, 0, 2.2]) for (let y = -0.4; y < 4.6; y += 0.25) R.shade(X(x), Y(y), 0.6);
+    const L = opts.light || { ambient: 0.4, lights: [{ x: 0, y: -30, z: 40, power: 0.7 }] };
+    const lights = (L.lights || []).map((l) => Object.assign({}, l, { x: X(0) + l.x * s, y: Y(0) + (l.y + 40) * s, z: (l.z == null ? 40 : l.z) * s, range: l.range ? l.range * s : 0 }));
+    return { buf: R.light({ ambient: L.ambient, gain: L.gain, lights, dither: 0.45, outline: (c) => Color.darkenInt(c, 0.5) }), ax: X(0), ay: Y(0) };
+  }
+
+  /** One of your hands on its way up to a rail, open, the arm under it (x: its middle, y: its palm). */
+  function paintReach(look, opts) {
+    const s = opts.scale || 1, side = opts.side || 1, w = Math.ceil(24 * s), h = Math.ceil(54 * s), R = new Relief(w, h), M = materials(R, look), U = (v) => v * s;
+    const X = (x) => w / 2 + x * s, Y = (y) => (y + 12) * s, m = look.wraps ? M.wrap : M.body;
+    R.limb(X(0), Y(3), X(side * 3), Y(44), U(3), U(4.2), m);
+    R.sphere(X(0), Y(0), U(4.7), U(4.5), m, 0.1);
+    R.limb(X(-side * 3.4), Y(1), X(-side * 6.8), Y(-2.8), U(1.5), U(1.25), m);
+    for (const [i, x] of [-3.3, -1.1, 1.1, 3.3].entries()) {
+      const len = [5, 6.4, 6, 4.4][side > 0 ? i : 3 - i];
+      R.limb(X(x), Y(-2), X(x * 1.5), Y(-2.6 - len), U(1.35), U(1.15), m);
+    }
+    const L = opts.light || { ambient: 0.4, lights: [{ x: 0, y: -30, z: 40, power: 0.7 }] };
+    const lights = (L.lights || []).map((l) => Object.assign({}, l, { x: X(0) + l.x * s, y: Y(0) + (l.y + 40) * s, z: (l.z == null ? 40 : l.z) * s, range: l.range ? l.range * s : 0 }));
+    return { buf: R.light({ ambient: L.ambient, gain: L.gain, lights, dither: 0.45, outline: (c) => Color.darkenInt(c, 0.5) }), ax: X(0), ay: Y(0) };
   }
 
   /** Her hair, from the front: over the top of her head, a fringe across her brow, down past her ears either side. */
@@ -716,6 +837,8 @@
     BROWS,
     front: (look, pose = {}, opts = {}) => front(look, pose, opts),
     above: (look, pose = {}, opts = {}) => cached('a', look, pose, opts, paintAbove),
+    grip: (look, opts = {}) => cached('g', look, null, opts, (l, _, o) => paintGrip(l, o)),
+    reach: (look, opts = {}) => cached('r', look, null, opts, (l, _, o) => paintReach(l, o)),
     clear: () => {
       cache.clear();
       bodies.clear();

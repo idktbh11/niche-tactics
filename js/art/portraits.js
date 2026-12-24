@@ -10,8 +10,10 @@
  *   player   the plain white character: no hair (or hers, for a female
  *            character), no mouth, no nose. Expressions are all in the eyes,
  *            plus little marks (anger vein, sweat drop, question mark, blue
- *            cheeks and shivers for the cold). Wearing the sun mask (the
- *            desert) or wrapped in the tartan blanket (the frostlands), once on.
+ *            cheeks and shivers for the cold); and for one of them, the light
+ *            ('ruthless': all in shadow, a hard edge of light down the front).
+ *            Wearing the sun mask (the desert) or wrapped in the tartan blanket
+ *            (the frostlands), once on.
  *
  * NT.Portraits.koa(expression, talking) / .player(slot, expression, talking)
  * return cached { canvas } frames; `talking` is the mouth-open frame (Koa)
@@ -591,6 +593,15 @@
         b.line(fx - 1, fy - 2, fx + 1, fy - 3, ink);
         b.line(fx + 2, fy - 3, fx + 4, fy - 2, ink);
         break;
+      case 'blade': // ruthless: the lids down hard, two blades of dark pointing in at the nose, and no light in them at all
+        shape(nx - 3, ny + 1, ['##.......', '#####....', '..#######', '...#####.', '....###..']);
+        shape(fx - 1, fy + 1, ['.....##', '...####', '######.', '.####..', '..##...']);
+        if (shine === C('#ffffff')) { // (a hard line under each, a crease between them; not through the mask's glass)
+          const crease = C('#6a6684');
+          b.hline(nx + 1, nx + 4, ny + 7, crease); b.hline(fx, fx + 2, fy + 7, crease);
+          b.vline(nx + 7, ny, ny + 2, crease); b.vline(nx + 9, ny + 1, ny + 2, crease);
+        }
+        break;
       default:
         oval(nx, ny, 4, 7); oval(fx, fy, 3, 7);
     }
@@ -637,7 +648,28 @@
     wary: ['side', ['sweat']],
     cold: ['tight', ['chill', 'shiver']],
     freezing: ['wide', ['chill', 'shiver', 'bang']],
+    ruthless: ['blade', ['dark']], // (he means it: "...before i start aiming for the head")
+    steady: ['angry', []], // (scared of it as well, and not letting on: "stay behind me!")
   };
+
+  /**
+   * What he looks like when he's made up his mind about somebody: all of him in shadow but for a hard edge of light down the
+   * front. It's laid over whatever he's got on; the eyes go on after it.
+   */
+  function shadowed(b) {
+    const from = b.data.slice(), at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : from[y * W + x]);
+    const mul = (c, k) => (((c >>> 24) << 24) | (Math.round(((c >> 16) & 255) * k[2]) << 16) | (Math.round(((c >> 8) & 255) * k[1]) << 8) | Math.round((c & 255) * k[0])) >>> 0;
+    const MID = [0.65, 0.64, 0.74], DEEP = [0.5, 0.49, 0.6];
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const c = at(x, y);
+        if (!c) continue;
+        if (x > 33 && at(x + 1, y) && !(at(x + 2, y) && at(x + 3, y) && at(x + 4, y))) continue; // (the edge that's lit)
+        const back = y < 45 ? Math.hypot((x - 36) / 19, (y - 27) / 21.5) > 0.9 : x < 25 - (y - 45) * 0.5;
+        b.set(x, y, mul(c, back ? DEEP : MID));
+      }
+    }
+  }
 
   // the blanket (the frostlands): red wool in a tartan - dark bands crossing, a thin pale line through them
   // (the same colours as the one on your sprite: NT.Characters.BLANKET)
@@ -817,8 +849,9 @@
 
   function playerFace(b, name, female, masked) {
     const e = PLAYER[name] || PLAYER.neutral;
+    if (masked) playerMask(b);
+    if (e[1].includes('dark')) shadowed(b);
     if (masked) {
-      playerMask(b);
       playerEyes(b, e[0], false, BEHIND_GLASS[0], BEHIND_GLASS[1]);
     } else {
       if (e[1].includes('blush')) { b.hline(29, 32, 31, C('#ffb0b8')); b.hline(42, 43, 31, C('#ffb0b8')); }

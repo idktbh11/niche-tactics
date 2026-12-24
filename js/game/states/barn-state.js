@@ -253,7 +253,7 @@
 
     onEnemyKilled() {}
 
-    onKnockOut() {}
+    comeRound() {} // (nothing in here can kill you)
 
     /** Back out into the storm (outside the barn's door). */
     goOut() {

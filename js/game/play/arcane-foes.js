@@ -616,7 +616,7 @@
           const box = { x: this.x - 10, y: this.y - 14, w: 20, h: 14 };
           if (!this.hitDone && p.state !== 'ko' && overlaps(box, p.hurtbox())) {
             this.hitDone = true;
-            const r = p.takeHit({ amount: BOOK.snap, dir: this.facing, kb: 110 });
+            const r = p.takeHit({ amount: BOOK.snap, dir: this.facing, kb: 110, by: this });
             if (r === 'hurt' || r === 'block' || r === 'shield') {
               this.game.audio.play('bookSnap');
               v.impact(p.x, p.y - 24, this.facing, { size: 6, lines: 6, sparks: 5, sparkColors: PAPER });
@@ -1060,7 +1060,7 @@
       this.game.audio.play('watchBeam');
       this.game.camera.shake(0.14);
       if (p.state !== 'ko' && crosses(e.x, e.y, end.x, end.y, p.hurtbox())) {
-        const r = p.takeHit({ amount: EYE.beam, dir: end.x >= e.x ? 1 : -1, kb: 120, projectile: true, chip: 0.8 });
+        const r = p.takeHit({ amount: EYE.beam, dir: end.x >= e.x ? 1 : -1, kb: 120, projectile: true, chip: 0.8, by: this });
         if (r === 'hurt') v.label(p.x, p.y - 48, 'zap.', '#ff8ada', true);
       }
       this.setState('rest');

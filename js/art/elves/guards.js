@@ -15,17 +15,20 @@
  *       spear, held at a bit of an angle.
  *         idle (shifting about), walk (a bounce in it), talk, salute ("roger that"), alert (a jump - he
  *         nearly drops it), shout (pointing, up on his toes), run, pounce (flat out through the air: he does
- *         drop it, this time - dropped()), pileOn (face down across what he landed on, hanging on)
+ *         drop it, this time - loose()), pileOn (face down across what he landed on, hanging on)
  *   g3  the big one: broad as a door, dark-skinned, his hair cropped to nothing but a knot on top, a short
  *       black beard, a gold ring in his ear. Dark steel, gold-edged, a big pauldron; a halberd, held across
  *       him in both hands. Comes in through the training grounds' door.
  *         idle (breathing hard), walk (heavy), pound (on the door), bash (shoulder first, through it),
- *         handsUp (the halberd levelled at you), shout, run, grab, rattle (the gate's bars), shakeFist
+ *         handsUp (the halberd levelled at you), shout, run, pounce (at your back, arms out, the halberd
+ *         let go of), pin (down on one knee, on your back), cuffing (at your wrists), hold (stood behind you,
+ *         a hand on your shoulder and one on the cuffs), march (off with you), rattle (the gate's bars),
+ *         shakeFist
  *
  * The two in the street go and look for you, too: wonder, peer (over what you might be behind), tryDoor, shrug
  * (NT.HeroAnims.searching). Their portraits are in js/art/elves/guard-portraits.js.
  *
- * NT.ElfGuards: LOOKS, rig(id), NAME, IDS, dropped() (g2's spear, on its own)
+ * NT.ElfGuards: LOOKS, rig(id), NAME, IDS, loose(weapon) (a weapon on its own, let go of: lying flat)
  */
 (function (NT) {
   'use strict';
@@ -164,14 +167,24 @@
     const yell = S({ b: [1, 1, 1, 0, 0], mouth: 'open' }, aim);
     a.shout = new Anim(true).key(yell, 7).key(S({ mouth: null }, yell), 5);
     a.run = runCycle(S({ w: { a: -40, hand: 'f' } }, B), { lean: 3, t: 3, arms: () => ({ af: [3, 3, 6, 4], ab: [1, 3, 3, 6] }), weapon: (w) => ({ a: -40 + Math.round(w * 6), hand: 'f' }) });
-    // a lunge for you, a hand out
-    const lunge = S({ b: [3, 2, 4, 0, 0], af: [4, 0, 10, 0], ab: [1, 3, 3, 5], lf: [6, -1, 8, 0], lb: [-5, 0, -8, 0], w: { a: -110, hand: 'b' } }, B);
-    a.grab = new Anim().key(mix(B, lunge, 0.5), 3).mark('reach').key(lunge, 60);
+    // got you: off the ground at your back, both arms out, the halberd left behind; down on one knee on top of you, a hand
+    // flat between your shoulders; both hands at your wrists. Then stood up behind you, a hand on your shoulder, the other
+    // on the cuffs - and off with you, at a march
+    const spring = S({ b: [2, 1, 4, 0, 0], af: [4, 0, 8, -3], ab: [3, 0, 6, -4], lf: [4, -1, 5, 0], lb: [-4, 0, -7, 0], w: null, eyes: 'wide', mouth: 'open' }, B);
+    const leap = S({ b: [0, 0, 0, 0, 0], af: [4, -4, 7, -10], ab: [2, -5, 4, -12], lf: [1, 0, 3, 0], lb: [-1, 1, -4, 0], tilt: -58 }, spring);
+    a.pounce = new Anim().key(spring, 4).key(leap, 8).key(S({ lf: [1, 0, 0, 1], lb: [-1, 1, -1, 1], tilt: -74 }, leap), 60);
+    const pin = S({ b: [1, 5, 4, 1, 1], af: [4, 4, 8, 9], ab: [1, 4, 3, 9], lf: [5, -1, 5, 0], lb: [-1, 4, -5, 0], w: null, eyes: 'open', mouth: null }, B);
+    a.pin = new Anim(true).key(pin, 8).key(S({ b: [1, 6, 4, 1, 1] }, pin), 8);
+    const cuffing = S({ b: [1, 5, 4, 1, 3], af: [3, 5, 5, 10], ab: [2, 5, 4, 10] }, pin);
+    a.cuffing = new Anim(true).key(cuffing, 7).key(S({ af: [3, 4, 6, 9], ab: [2, 5, 3, 10] }, cuffing), 7);
+    const hold = S({ b: [0, 0, 2, 0, 1], af: [5, 1, 11, -1], ab: [3, 4, 5, 8], lf: [2, 0, 3, 0], lb: [-2, 0, -3, 0], w: null, eyes: 'open' }, B);
+    a.hold = breathe(hold, S({ b: [0, 1, 1, 0, 1], af: [5, 2, 11, 0] }, hold), 12, 7);
+    a.march = walkCycle(hold);
     // you're over the gate: at the bars, shaking them; and a fist up after you
-    const bars = S({ b: [1, 1, 1, 0, 0], af: [3, -2, 5, -6], ab: [3, -2, 5, -7], w: null }, B);
-    a.rattle = new Anim(true).key(bars, 4).key(S({ b: [2, 1, 2, 0, 0], af: [3, -2, 6, -6], ab: [3, -2, 6, -7] }, bars), 4);
-    const fist = S({ b: [0, 0, -1, 0, -1], af: [3, -3, 4, -9], ab: [1, 4, 3, 7], w: { a: -90, hand: 'b' } }, B);
-    a.shakeFist = new Anim(true).key(fist, 6).key(S({ af: [3, -3, 5, -10] }, fist), 6);
+    const bars = S({ b: [1, 1, 1, 0, 0], af: [4, 1, 8, -1], ab: [4, 0, 9, -3], w: null }, B);
+    a.rattle = new Anim(true).key(bars, 4).key(S({ b: [3, 1, 3, 0, 0], af: [3, 1, 7, -1], ab: [3, 0, 8, -3] }, bars), 4);
+    const fist = S({ b: [1, 0, 1, 0, 0], af: [6, 1, 10, -4], ab: [-2, 4, -6, 6], w: { a: -100, hand: 'b' } }, B); // (the halberd back out of the way)
+    a.shakeFist = new Anim(true).key(fist, 6).key(S({ b: [0, 0, 0, 0, 0], af: [6, -1, 9, -8] }, fist), 6);
     return { anims: a, stance: B };
   }
 
@@ -187,18 +200,28 @@
     return rigs[id];
   }
 
-  let spear = null;
-  /** The new one's spear, on its own, lying flat (he's let go of it: he needed both hands for you). */
-  function dropped() {
-    if (!spear) {
-      const b = new NT.PixelBuffer(44, 9), at = [12, 4];
-      NT.Weapons.draw(b, LOOKS.g2.weapon, { a: 0, hand: 'f' }, at, at);
+  const lying = {};
+  /** A weapon on its own (NT.Weapons' name for it), lying flat: somebody's let go of it (they needed both hands for you). */
+  function loose(weapon) {
+    if (!lying[weapon]) {
+      const w = 64, h = 32, b = new NT.PixelBuffer(w, h), at = [20, 16], spec = { a: weapon.endsWith('Bow') ? 78 : 0, hand: 'f' };
+      NT.Weapons.draw(b, weapon, spec, at, at);
       b.outline((c) => NT.Color.darkenInt(c, 0.3));
-      NT.Weapons.draw(b, LOOKS.g2.weapon, { a: 0, hand: 'f' }, at, at, true);
-      spear = b.toCanvas();
+      NT.Weapons.draw(b, weapon, spec, at, at, true);
+      // (just as much of it as there is)
+      let x0 = w, y0 = h, x1 = 0, y1 = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (b.data[y * w + x]) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+      const c = NT.Sprite.canvas(Math.max(1, x1 - x0 + 1), Math.max(1, y1 - y0 + 1));
+      c.getContext('2d').drawImage(b.toCanvas(), -x0, -y0);
+      lying[weapon] = c;
     }
-    return spear;
+    return lying[weapon];
   }
 
-  NT.ElfGuards = { LOOKS, IDS, NAME, rig, dropped };
+  NT.ElfGuards = { LOOKS, IDS, NAME, rig, loose };
 })(window.NT);

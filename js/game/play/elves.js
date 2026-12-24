@@ -25,6 +25,9 @@
  *              and halfway sure of you already. Nobody there: a look about, a shrug, and back to what it was doing
  *              (goBack). So long without a sight of you (LET_GO), and it forgets one of them
  *   bubble     a townsperson that's seen you says so over its head (bark(); the state plays the line)
+ *   leaving    you've got as far as the castle: nobody's about up there. Off home (leave()), back down the street - the
+ *              kids at a run - and gone (away) as soon as it's off the screen; whoever's off it already just is.
+ *              They're all back where they were if you've to start again (reset())
  *
  * The state can also take one over (script: true) and move it about itself: walkTo(x, speed, anim), pose(anim).
  */
@@ -69,7 +72,6 @@
       this.high = !opts.back ? 0 : opts.back === true ? 4 : opts.back; // (...and further up the picture for it; a stallholder's stood up on something, to see over what they're selling)
       this.posted = !this.routine.some((s) => s.to !== undefined); // (it does what it does stood in one place: it goes back there)
       this.blind = !!opts.blind; // (never notices you)
-      this.away = false; // (not there at all, for now: the state's)
       this.anim = 'idle';
       this.tick = rand(0, 90);
       this.rate = 1;
@@ -78,6 +80,7 @@
 
     /** Back where it started, doing what it does (after you've been caught: everything as it was). */
     reset() {
+      this.away = false; // (not there at all, for now: gone home, or the state's got no use for it yet)
       this.x = this.start.x;
       this.y = this.play.level.floor;
       this.lift = this.high; // (how far up the picture it's drawn, just now)
@@ -98,7 +101,7 @@
       this.sightT = 0; // how long it's had you in sight, this time (and if that's been counted: counted)
       this.counted = false;
       this.unseenT = 9; // ...and how long since it had
-      this.mode = 'job'; // 'job' | 'stare' | 'inspect' | 'back' | 'script'
+      this.mode = 'job'; // 'job' | 'stare' | 'inspect' | 'back' | 'leave' | 'script'
       this.stareT = 0; // (staring: how long since it lost you)
       this.place = null; // (inspecting: where, the state's hidingPlace(); which side of it it's coming from, how far it's got)
       this.side = 1;
@@ -155,6 +158,7 @@
     }
 
     update(dt, watching) {
+      if (this.away) return;
       this.tick += dt * 60 * this.rate;
       if (this.bubble) {
         this.bubble.t += dt;
@@ -166,6 +170,10 @@
       }
       if (this.script) {
         this.updateWalk(dt);
+        return;
+      }
+      if (this.mode === 'leave') {
+        this.goHome(dt);
         return;
       }
       this.look(dt, watching);
@@ -418,6 +426,38 @@
       this.x = approach(this.x, to, sp * dt);
       this.setAnim('walk');
       this.rate = clamp(sp / 30, 0.6, 1.6);
+    }
+
+    /** That's it for the day: off home (whatever it was doing, and whatever it made of you). */
+    leave() {
+      this.mode = 'leave';
+      this.script = false;
+      this.walk = null;
+      this.mark = null;
+      this.bubble = null;
+      this.doubt = 0;
+      this.times = 0;
+      this.goHome(0);
+    }
+
+    /** Back down the street, out from behind its stall if it's behind one; gone, once it's off the screen. */
+    goHome(dt) {
+      const cam = this.play.camX, run = this.eyes === EYES.kid;
+      if (this.x < cam - 40 || this.x > cam + W + 40) {
+        this.away = true;
+        return;
+      }
+      const s = this.back && !this.out ? this.play.level.stallAt(this.x) : null;
+      if (s && this.x - s.x0 > 1) this.lift = this.high; // (along behind it, to the end)
+      else {
+        this.out = true;
+        this.lift = approach(this.lift, 0, dt * 30);
+      }
+      const sp = run ? 96 : 58;
+      this.facing = -1;
+      this.x -= sp * dt;
+      this.setAnim(run ? 'run' : 'walk');
+      this.rate = clamp(sp / (run ? 90 : 30), 0.6, 1.9);
     }
 
     /** That's you: sure of it (or it's got you, down behind there). */

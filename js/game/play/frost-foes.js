@@ -274,8 +274,9 @@
 
   /** A line of ice spikes bursting up out of the ground, one after another, away from the golem's fists. */
   class IceSpikes {
-    constructor(play, x, dir) {
+    constructor(play, by, x, dir) {
       this.play = play;
+      this.by = by; // (the golem)
       this.dir = dir;
       this.hostile = true;
       this.time = 0;
@@ -305,7 +306,7 @@
         // it comes up under you (jump it, or dash through it)
         if (!this.hitDone && t < 0.16 && p.state !== 'ko' && Math.abs(p.x - s.x) < 9 && p.y > F - s.h * 0.6) {
           this.hitDone = true;
-          const res = p.takeHit({ amount: 13, dir: this.dir, kb: 140, cold: true });
+          const res = p.takeHit({ amount: 13, dir: this.dir, kb: 140, cold: true, by: this.by });
           if (res === 'hurt') p.body.vy = -300;
           if (res !== 'miss') v.sparks(p.x, F - 10, -this.dir, 6, ICEBITS);
         }
@@ -501,7 +502,7 @@
       v.quake(x, F, { r: 50, color: '#e6f8ff' });
       v.flash('#e6f8ff', 0.2, 0.08);
       for (let i = 0; i < 16; i++) v.particles.spawn({ x: x + rand(-10, 10), y: F - rand(0, 4), vx: rand(-120, 120), vy: -rand(60, 220), ay: 560, life: rand(0.5, 1), colors: SNOWBITS, size: pick([1, 2]), floor: F - 1, bounce: 0.2, layer: 1 });
-      this.play.projectiles.push(new IceSpikes(this.play, x, this.facing));
+      this.play.projectiles.push(new IceSpikes(this.play, this, x, this.facing));
     }
 
     pose() {
@@ -529,7 +530,7 @@
 
   // --- frost wolves ----------------------------------------------------------------------------
 
-  const WOLF = { hp: 55, xp: 50, walk: 50, run: 125, keep: [70, 120], lunge: [60, 150], reach: 26 };
+  const WOLF = { hp: 55, xp: 50, walk: 50, run: 125, keep: [70, 120], lunge: [46, 150], reach: 26 };
 
   class Wolf extends FrostFoe {
     constructor(play, o) {
@@ -901,7 +902,10 @@
         this.play.game.audio.play('snowRoll');
       }
       if (Math.random() < dt * 24) v.particles.spawn({ x: this.x + this.r * 0.6 + rand(-3, 3), y: F - 1, vx: rand(10, 60), vy: -rand(30, 90), ay: 380, life: rand(0.3, 0.6), colors: SNOWBITS, size: 1, layer: 0 });
-      if (p.state !== 'ko' && this.touches(p)) this.reach(p);
+      if (this.touches(p)) {
+        if (p.state === 'ko') this.burst(); // (over you, where you're lying)
+        else this.reach(p);
+      }
       return !this.gone && sx > -80;
     }
 
@@ -997,7 +1001,7 @@
       p.invuln = 0;
       p.control = true;
       p.setState('idle');
-      p.hurt({ dir: this.dir, kb: 170 }, Math.round(8 + s.maxHp * 0.1), s);
+      p.hurt({ dir: this.dir, kb: 170, by: 'snowball' }, Math.round(8 + s.maxHp * 0.1), s);
       if (p.state !== 'ko') p.body.vy = -250;
       g.audio.play('snowballBurst');
       g.camera.shake(0.5);

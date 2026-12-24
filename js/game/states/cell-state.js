@@ -500,7 +500,7 @@
 
     onEnemyKilled() {}
 
-    onKnockOut() {}
+    comeRound() {} // (nothing in here can kill you)
 
     // --- the loop ---------------------------------------------------------------------------------
 

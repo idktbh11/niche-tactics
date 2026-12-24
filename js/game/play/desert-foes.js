@@ -70,7 +70,7 @@
       const r = { x: this.facing > 0 ? this.x + box[0] : this.x - box[0] - box[2], y: this.y + box[1], w: box[2], h: box[3] };
       if (!overlaps(r, p.hurtbox())) return null;
       this.hitDone = true;
-      const res = p.takeHit(Object.assign({ dir: this.facing }, hit));
+      const res = p.takeHit(Object.assign({ dir: this.facing, by: this }, hit));
       if (res === 'parry') {
         this.hurtTime = 1;
         this.setState('hurt');
@@ -764,7 +764,7 @@
           const box = { x: this.x - 8, y: this.y - 12, w: 16, h: 14 };
           if (!this.hitDone && p.state !== 'ko' && overlaps(box, p.hurtbox())) {
             this.hitDone = true;
-            const r = p.takeHit({ amount: 8, dir: this.facing, kb: 120 });
+            const r = p.takeHit({ amount: 8, dir: this.facing, kb: 120, by: this });
             if (r === 'hurt' || r === 'block') {
               this.game.audio.play('falconClaw');
               this.play.vfx.impact(p.x, p.y - 18, this.facing, { size: 6, lines: 6, sparks: 5 });
@@ -1268,7 +1268,7 @@
         const box = { x: this.x - 11, y: F - 72, w: 22, h: 72 };
         if (overlaps(box, p.hurtbox())) {
           this.hitCd = 1.4;
-          const res = p.takeHit({ amount: 4, dir: p.x >= this.x ? 1 : -1, kb: 150, sound: 'dustHit' });
+          const res = p.takeHit({ amount: 4, dir: p.x >= this.x ? 1 : -1, kb: 150, sound: 'dustHit', by: 'devil' });
           if (res === 'hurt') p.body.vy = -230; // spun up off your feet
           if (res !== 'miss') this.play.vfx.dust(p.x, p.y - 10, 8, { spread: 8, up: 30 });
         }

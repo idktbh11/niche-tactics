@@ -9,7 +9,7 @@
  *                Each has guards and robots, and a shutter at its far end
  *                that only opens once they're all down. The junction's is
  *                the blast door.
- *   checkpoints  the start of each section. Knocked out past the door, you
+ *   checkpoints  the start of each section. Die past the door, and you
  *                come round at the last one and that section starts over.
  *   the hallway  walk up to it and the camera looks down it first.
  *   the main     dark and empty... the lights stutter on to nothing, then
@@ -300,7 +300,6 @@
       this.ending = null;
       this.cam = null;
       this.title = null;
-      this.respawning = false;
       this.doorSolid = { x: L.door.x, y: L.bulkhead.lintel, w: L.door.w, h: this.level.floor - L.bulkhead.lintel };
       if (story.door) {
         this.door.broken = true;
@@ -511,43 +510,20 @@
       this.play.save();
     }
 
-    /** Knocked out past the door: you come round at the start of the section you were in, and it starts over. */
-    handlesKnockout() {
+    /** Out past the door, are you? */
+    past() {
       return this.door.broken && this.play.player.x > this.level.L.bulkhead.x + this.level.L.bulkhead.w;
     }
 
-    respawn() {
-      if (this.respawning) return;
-      this.respawning = true;
-      const play = this.play, g = this.game, p = play.player, bo = this;
+    /** Died past the door: you come round at the start of the section you were in, and it starts over (unless you'd cleared it). */
+    comeRound() {
+      const play = this.play, p = play.player;
       const sec = this.sections.slice().reverse().find((s) => p.x >= s.x0 - 8) || this.sections[0];
-      g.scripts.start((function* () {
-        yield 1.5;
-        g.fadeColor = '#000000';
-        const out = g.tweens.to(g, { fade: 1 }, 0.6, { ease: Ease.inQuad });
-        yield () => out.done;
-        // the section starts over (unless it was already cleared); you're back at its start
-        play.projectiles = play.projectiles.filter((pr) => !(pr instanceof NT.Projectiles.Bullet));
-        if (!sec.cleared) bo.spawn(sec);
-        const s = p.hero.stats();
-        p.body.x = sec.checkpoint;
-        p.body.y = bo.level.floor;
-        p.body.vx = 0;
-        p.body.vy = 0;
-        p.facing = 1;
-        p.hp = s.maxHp;
-        p.stamina = s.maxStamina;
-        p.mana = s.maxMana;
-        p.guard = p.guardMax();
-        p.guardBroken = false;
-        p.invuln = 1.2;
-        p.toFree();
-        p.setAnim('idle', true);
-        play.camX = clamp(p.x - NT.Config.width / 2, 0, bo.cameraMax());
-        yield 0.3;
-        g.tweens.to(g, { fade: 0 }, 0.6, { ease: Ease.outQuad });
-        bo.respawning = false;
-      })());
+      if (!sec.cleared) this.spawn(sec);
+      p.body.x = sec.checkpoint;
+      p.body.y = this.level.floor;
+      p.facing = 1;
+      play.camX = clamp(p.x - NT.Config.width / 2, 0, this.cameraMax());
     }
 
     updateSections() {

@@ -10,22 +10,20 @@
  *               next one lights up, where your hand will go, with the key it wants - [w] up to it, [space] a jump up
  *               to one further off, [a] / [d] across to one on the left / right (those keys themselves, or the
  *               arrows: not your keybinds). Get it right and you're up to it (the hand on that side up first: side);
- *               the wrong key, or too long about it (the ring round the key runs out, and it runs out quicker the
- *               higher you get), and your hand slips: down to the hold before. At the top you haul yourself over
- *               the rail
- *   the top     ...and sit on it, between two gold leaves, and look: the kingdom, all of it, spread out under the
- *               trees (the panorama). The forest's music goes. Then you hop down off it, into the kingdom
- *               (story.kingdom: js/game/states/kingdom-state.js)
+ *               the wrong key, or too long about it (the bar under the key runs out, and it runs out quicker the
+ *               higher you get), and your hand slips: down to the hold before. At the top you get a hand to the rail
+ *   the top     ...and what's over it is a cutscene (js/game/films/gate-film.js): the kingdom, all of it, and its
+ *               castle, spread out under the trees. The forest's music goes as you get there. Then you're on your way
+ *               down the inside of it, into the kingdom (story.kingdom: js/game/states/kingdom-state.js)
  *
  * A save continued once you've seen the gate (not been over it) starts a way short of it: walk up to it and climb it
- * ([interact]). Hold [pause] to skip the gate's lines (to the climb) or the view from the top (into the kingdom); not
- * the climb itself.
+ * ([interact]). Hold [pause] to skip the gate's lines (to the climb), or the cutscene; not the climb itself.
  */
 (function (NT) {
   'use strict';
 
   const { Ease, rand, approach, clamp, lerp } = NT.Utils;
-  const W = NT.Config.width, H = NT.Config.height;
+  const W = NT.Config.width;
   const SPOT = 250; // px short of the gate: where you see it, and stop
   const LOOK = 370; // how far up the camera goes, looking up it (px: the tops of its towers)
   // the climb: the holds' keys in order (S: [space]) - each one up (w: 1, S: 1.8), across and a little up (a / d) - and
@@ -37,7 +35,6 @@
   const SLIP = { fall: 0.36, stun: 0.45 };
   const KEYS = { KeyW: 'W', ArrowUp: 'W', Space: 'S', KeyA: 'A', ArrowLeft: 'A', KeyD: 'D', ArrowRight: 'D' };
   const LABEL = { W: 'w', S: 'space', A: 'a', D: 'd' };
-  const PERCH_X = 316; // (where you sit on the rail, up top: between two of its leaves)
   const HAND = { x: 7, y: 34 }; // (where the hand that's up is, from your feet: right of you on side 0, left on 1)
 
   /** Where each hold is: { dx (from the seam), h (your feet, up off the ground), key (to get to it) } - the first's the ground. */
@@ -68,7 +65,6 @@
       this.cam = null; // the camera across, while a beat has it: { x }
       this.camY = 0; // ...and up (px: how far up it's looking)
       this.climb = null; // the minigame: { holds, i (the one you're on), time, limit, moving, stun, slips, side }
-      this.perch = null; // the view from the top: { t, hop }
       this.route = holds();
     }
 
@@ -284,72 +280,36 @@
       this.camY += (want - this.camY) * Math.min(1, dt * 5);
     }
 
-    /** At the rail: hauled over it, and sat on it - and the view. */
+    /** A hand to the rail. Black - and you're over it: the view (a cutscene), then down into the kingdom. */
     top() {
-      const play = this.play, g = this.game, p = play.player;
+      const play = this.play, g = this.game;
       this.climb = null;
       this.beat = 'top';
-      g.audio.play('gateHaul');
-      p.setAnim('perch', true);
-      p.facing = 1;
-      play.script = g.scripts.start(this.topScene());
-    }
-
-    *topScene() {
-      const play = this.play, g = this.game, p = play.player;
-      const G = NT.GateArt.GATE;
-      p.body.y = play.level.floor - (G.floor - G.rail) + 2;
-      yield 0.5;
-      g.fadeColor = '#000000';
-      const out = g.tweens.to(g, { fade: 1 }, 0.5, { ease: Ease.inQuad });
-      yield () => out.done;
-      // the view from up there
-      this.perch = { t: 0, hop: 0 };
-      play.hud.show = 0;
-      g.audio.music.stop(2.4);
-      g.audio.play('kingdomView');
-      g.tweens.to(g, { fade: 0 }, 0.9, { ease: Ease.outQuad });
-      yield 4.2;
-      // ...and down off it, into it
-      p.setAnim('hopOff', true);
-      g.audio.play('whoosh');
-      g.tweens.to(this.perch, { hop: 1 }, 0.55, { ease: Ease.inQuad });
-      yield 0.35;
-      const out2 = g.tweens.to(g, { fade: 1 }, 0.4, { ease: Ease.inQuad });
-      yield () => out2.done;
-      yield* this.over();
-    }
-
-    /** Over it: into the kingdom. */
-    *over() {
-      const play = this.play, g = this.game;
       this.story.gate = true;
       this.story.kingdom = true;
       play.leaving = true;
       play.save();
-      g.audio.voice.stop();
-      yield 0.3;
-      g.states.change('kingdom', { slot: play.slot, arrive: true });
+      play.script = g.scripts.start((function* () {
+        g.audio.music.stop(2.4);
+        g.fadeColor = '#000000';
+        const out = g.tweens.to(g, { fade: 1 }, 0.45, { ease: Ease.inQuad });
+        yield () => out.done;
+        g.audio.voice.stop();
+        yield 0.1;
+        g.states.change('film', { film: 'gate', slot: play.slot, next: { state: 'kingdom', params: { slot: play.slot, arrive: true } } });
+      })());
     }
 
-    /** Hold [pause]: past the gate's lines (to the climb), or past the view from the top (into the kingdom). */
+    /** Hold [pause]: past the gate's lines, to the climb. */
     skip() {
       const play = this.play, g = this.game, p = play.player;
-      if (this.beat !== 'gate' && this.beat !== 'top') return false;
+      if (this.beat !== 'gate') return false;
       g.scripts.stop(play.script);
       g.audio.voice.stop();
       play.box.hide();
       play.cues = [];
       g.tweens.kill(this);
       g.tweens.kill(this.cam || {});
-      if (this.beat === 'top') {
-        if (this.perch) g.tweens.kill(this.perch);
-        g.tweens.kill(g);
-        g.fadeColor = '#000000';
-        g.fade = 1;
-        play.script = g.scripts.start(this.over());
-        return true;
-      }
       this.camY = 0;
       this.story.gate = true;
       play.save();
@@ -360,7 +320,7 @@
     }
 
     skippable() {
-      return this.beat === 'gate' || (this.beat === 'top' && !!this.perch && this.perch.hop === 0);
+      return this.beat === 'gate';
     }
 
     // --- you, at the gate ---------------------------------------------------------------------------
@@ -427,28 +387,6 @@
       ctx.fillRect(x - 3, y0 - 3, 10, 2);
       ctx.fillStyle = K.paper;
       ctx.fillRect(x - 3, y0 + h - Math.round(h * u) - 1, 10, 2);
-    }
-
-    /**
-     * The view from the top: the kingdom, the rail across the bottom, you sat on it between two of its leaves - then
-     * off it, down the far side (behind it).
-     */
-    renderPerch(ctx) {
-      const P = this.perch, play = this.play, p = play.player, V = NT.KingdomViews;
-      const t = play.time, sx = Math.round(this.game.camera.shakeX);
-      ctx.drawImage(V.panorama(), sx, 0);
-      // birds, going over
-      for (let i = 0; i < 4; i++) {
-        const bx = ((t * (18 + i * 5) + i * 170) % (W + 80)) - 40, by = 60 + i * 14 + Math.sin(t * 2 + i) * 4, k = Math.floor(t * 9 + i) % 4;
-        ctx.drawImage(NT.ForestArt.bird(k === 3 ? 1 : k), Math.round(bx), Math.round(by));
-      }
-      const rail = V.rail(), ry = H - rail.height + 6;
-      const f = p.rig.frame(p.anim, p.frameIndex(), 1);
-      const x = Math.round(PERCH_X + P.hop * 18), y = Math.round(ry + 57 - P.hop * 6 + P.hop * P.hop * 70);
-      const behind = P.hop > 0.3;
-      if (behind && P.hop < 1) p.rig.drawFrame(ctx, f, x, y);
-      ctx.drawImage(rail, sx, ry);
-      if (!behind) p.rig.drawFrame(ctx, f, x, y);
     }
   }
 

@@ -41,6 +41,34 @@ black for 2 seconds and the game starts. The class is saved with the slot.
   smoothly), `js/ui/screens/class-info-screen.js` (description + CHOOSE),
   `js/gfx/shockwaves.js`.
 
+## The record room
+
+There's a secret on the main menu: type `ost`. (Nothing says so.) The floor
+goes, you fall past the dirt, and the lights flicker on in the room the menu's
+music has been coming from all along. Every song in the game is on its wall, a
+record each.
+
+- Click a sleeve (or arrows + Enter) and that record comes off the wall and
+  goes on. It's on repeat until you put on another. The one that's playing,
+  again, or the record itself: the needle up, and back down where it was.
+- The arrows on the display (or R) are the other way to be on repeat: all of
+  them, one after another, and round again.
+- Whatever was playing upstairs is on the deck when you get there. Esc (or the
+  button) takes you back up: if it's one of the menu's own songs it comes with
+  you, and the playlist goes on from it.
+- The room goes by the music. The light takes the song's colour, and the
+  speakers, the needles, the lamps, the mirror ball and whoever that is in the
+  armchair move to what's really playing: `js/data/song-levels.js` is how much
+  bass, middle and treble every song has, twenty times a second.
+- Click whoever's in the chair, the cat, or the neighbour in the window.
+- Only the menu itself listens for the word: in a name, or over the settings,
+  it's just letters. Capitals work, and so does typing it slowly.
+- Code: `js/game/states/ost-state.js` (the way there and back, what you
+  press), `js/world/record-room.js` (the records going on and off, everything
+  that moves), `js/art/record-art.js` (the sleeves and the records),
+  `js/art/record-room-art.js` and `record-room-bits.js` (the room, and what
+  moves in it), `js/game/states/menu-state.js` (the word).
+
 ## Gameplay: the facility
 
 You wake up on the floor of a weird facility while the lights flicker on one
@@ -105,7 +133,8 @@ Enter skips the cutscene). Loading a save with a class goes straight here.
   hum.
 - **Admin panel** (pause > admin, or F9 in the game): give yourself talent
   points (they come as levels, up to 99), refund the whole tree, refill
-  health/stamina/mana/arrows, and reset every cooldown.
+  health/stamina/mana/arrows, reset every cooldown, and die (on the spot, for
+  a look at it).
 - **Inventory** (I / Tab): weapon, headwear and outfit slots plus a 12-slot
   bag. Starting weapons: rusty wraps, wooden sword, wooden bow (20 arrows),
   wooden staff. A hard hat and a jumpsuit are lying around the facility.
@@ -130,7 +159,7 @@ Enter skips the cutscene). Loading a save with a class goes straight here.
   glows green.
 - **The dummy console** (E) switches the metal dummy between a punching
   bag, punching back and shooting orbs, to practise blocking, parrying and
-  deflecting. If you get knocked out you just get back up.
+  deflecting. It'll kill you if you let it (see "Dying").
 - Progress (level, xp, skills, gear, bag, arrows, how far the story has
   got) saves on its own: every 30 seconds, on level up, on changes and when
   you pause or quit.
@@ -189,7 +218,7 @@ and it's a fight through four sections:
 - Past the hallway's shutter is **the main room**: dark, and empty. The
   lights stutter on to nothing at all... then the vent at the far end
   rattles. Hit its cover off and crawl in ([E]).
-- Knocked out past the door, you come round at the start of the section you
+- Die past the door, and you come round at the start of the section you
   were in, and that section starts over - without the ones you'd already
   killed (see "No farming" below). Continuing a save that's already
   out of the training room skips the wake-up and starts at the checkpoint
@@ -337,8 +366,8 @@ face.
   in your bag; take it back to the barn and open the door ([E]) - the
   black bars come in, and the cutscene of going in (see "Draxal and the
   great desert wall" below).
-- Knocked out in the desert, you come round where you fell (out of the
-  water, if you were in it), and whatever it was has wandered off.
+- Die in the desert, and you come round where you fell (out of the water, if
+  you were in it), and whatever it was has wandered off.
 - Hold [esc] to skip the cutscene parts. Continuing a save starts where the
   story is: at the scorch mark if the mask isn't on yet, a little past where
   it went on if it is, where the wind got up, past where you saw the wall,
@@ -416,7 +445,7 @@ tumbleweeds), `js/art/desert-foes.js` (their art), `js/art/desert-art.js`
   lighter one, and it doesn't slow you. Along it: guards (who don't shout
   their facility lines up here), desert creatures, and the entities - tall, thin, glowing things that block anything you
   throw at them from the front (get round behind them, or break their guard
-  with three heavy hits). Knocked out up here, you come round just short of
+  with three heavy hits). Die up here, and you come round just short of
   the first lot you hadn't finished, and they're back (but not the ones you
   killed). The recall works (and brings you back up where you were).
 - **The roof.** A long way along, an opening in the dome's base: [E] goes
@@ -546,7 +575,7 @@ gets in.
 - **Going in** ([E] at its mouth): up to it and in, out of the wind and
   into the dark (the cave: below). Walk back out of it and you come out of its
   mouth, back in the blizzard.
-- Knocked out, you come round where you fell, and whatever it was has gone.
+- Die, and you come round where you fell, and whatever it was has gone.
 - Hold [esc] to skip the cutscene parts (not going into the cave). Continuing
   a save starts where the story is: at the crater, past where the blanket went
   on, (once you've got that far) a long way in, or (once you've seen the cave)
@@ -588,7 +617,7 @@ name till it gets a real one). No music in here, bar the goblins'.
   then 8, then 12, a few at a time, jumping in over the crowd. The crowd cheers
   them on (and cheers when you get hit), gasps when one of theirs goes down and
   boos when a wave's over. The ring's goblins are worth no experience: it's
-  their show. Knocked out in there, the wave starts again. Win the third and
+  their show. Die in there, and the wave starts again. Win the third and
   the crowd runs for it. (No recall in the ring.)
 - **Their camp**, past the ring: tents, a fire, bones, drums, a totem - and
   nobody home. Go into the open tent ([E]): there's a chest in it, and in the
@@ -685,8 +714,8 @@ name till it gets a real one). No music in here, bar the goblins'.
   her, the chains cut and the knives still in the ice. And the way on's
   open: out of the cave and on to the right ("The way on", below).
 - **Out again**: back to the mouth and keep going left.
-- Killed goblins stay dead (`k0.1`: the lot, then which of it). Knocked out
-  anywhere but the ring, you come round a way short of the first lot you
+- Killed goblins stay dead (`k0.1`: the lot, then which of it). Die
+  anywhere but in the ring, and you come round a way short of the first lot you
   hadn't finished, and the rest of that lot is back.
 - Hold [esc] to skip the cutscene parts (the cell's and the talk too: hold it a
   second; not going in or out of anywhere, and not the mashing: that's yours to
@@ -839,7 +868,7 @@ and there isn't a sound. It's too quiet, and you say so.
   something's following you. From then on you go at your normal pace, still
   crouched, and look round a lot more; and every so often a bush behind you
   rustles. You never see what it is.
-- Knocked out, you come round where you fell, and whatever it was has gone.
+- Die, and you come round where you fell, and whatever it was has gone.
 - **The gate.** A long way on past the rustle (3000 px: `GATE_AT` in
   `js/game/play/forest.js`) there's a wall in the trees, off behind the
   nearest of them, and then the forest just stops. A gate, right across your
@@ -857,15 +886,28 @@ and there isn't a sound. It's too quiet, and you say so.
   one on the left / right (those keys themselves, or the arrows, whatever
   they're bound to). The right key and you're up to it (a jump's a proper
   one: down, and up off the doors at it). The wrong one, or too long about
-  it (the ring round the key runs out: 2.3 seconds a hold at the bottom,
+  it (the bar under the key runs out: 2.3 seconds a hold at the bottom,
   1.25 at the top), and your hand slips, down to the hold before. Eighteen
   holds (`ROUTE` in `js/game/play/forest-gate.js`); the bar up the side is
-  how far you've got. At the top you haul yourself over the rail.
-- **The top.** You sit on the rail between two gold leaves and look: the
-  whole kingdom, spread out under the trees. The forest's music goes. Then
-  you hop down off it, into the elven kingdom (next).
-- Hold [esc] to skip the cutscene parts (at the gate, its lines and the view
-  from the top; not the climb, which is yours to do). Continuing a save
+  how far you've got. At the top you get a hand to the rail, and it's black.
+- **Over the top** is a cutscene (`js/game/films/gate-film.js`): 25 seconds
+  or so, and nobody says a word. The top of the gate, from the kingdom's
+  side: a hand comes up over the rail and slaps down on it, then another, and
+  you haul yourself up between them with your eyes screwed shut. You get your
+  breath, you open your eyes, and whatever's out there makes you jump. Then
+  it's over your shoulder: rooftops by the hundred, the road winding up
+  through them, the old city on its crags a long way off, the great trees,
+  doves going up past you - and the castle, all of it. Up it, close to: the
+  door with a gold tree on it, the banners, the rose window, the towers and
+  the bridges between them, to the gold leaf on the point of its spire. You
+  again, looking from one side of it to the other, till your brows come down:
+  right, then. And you turn round and climb down the inside, a hold at a
+  time, your hands the last things off the rail. The forest's music goes as
+  you get to the top; the kingdom's own ("Elven Kingdom") comes in as you
+  open your eyes, and goes again as you climb down. You'll hear it next when
+  you've got as far as the castle yourself.
+- Hold [esc] to skip the cutscene parts (at the gate, its lines, and what's
+  over the top; not the climb, which is yours to do). Continuing a save
   starts where the story is: where you landed, past the acorn, where the
   rustle was, or a little way short of the gate once you've seen it (walk up
   to it and [use] it to climb). Once you're over, it's the kingdom. (An
@@ -879,15 +921,19 @@ and there isn't a sound. It's too quiet, and you say so.
   lines.
 
 Code: `js/game/states/forest-state.js` (the landing, the acorn, going about on
-your guard, what turns up where, the rustle), `js/game/play/forest.js` (the
+your guard, what turns up where, the rustle) and
+`js/game/states/woods-state.js` under it (webs, old arrows, and the rest of
+what it's got in common with the woods behind the kingdom),
+`js/game/play/forest.js` (the
 place: layers, the ground, what's on it, the trees in front, the bushes, the
 wall in the trees), `js/game/play/forest-gate.js` (the gate: seeing it,
-looking up it, the climb, the view from the top), `js/game/play/forest-foes.js`
-(the creatures), `js/art/forest-art.js` and `js/art/forest-foes.js` (their
-art), `js/art/gate-art.js` (the gate, the wall and its tower, what's over the
-forest; the view from the top is `panorama` in `js/art/kingdom-views.js`), and
-the crouch, the looking about and the climbing in `js/art/hero-anims.js` (you
-from behind, for the climb: `js/art/hero-back.js`).
+looking up it, the climb), `js/game/films/gate-film.js` (over the top of it:
+the cutscene) and `js/art/castle-view.js` (the castle, the town and the sky in
+it), `js/game/play/forest-foes.js` (the creatures), `js/art/forest-art.js` and
+`js/art/forest-foes.js` (their art), `js/art/gate-art.js` (the gate, the wall
+and its tower, what's over the forest), and the crouch, the looking about and
+the climbing in `js/art/hero-anims.js` (you from behind, for the climb:
+`js/art/hero-back.js`).
 
 ## The elven kingdom
 
@@ -962,12 +1008,16 @@ elf.
   shouts it: "get him!" - and the next time it's the other one's turn, "i see
   him! get him!" When they're nearly on you, you scream ("ahhh!"), and they
   jump on you: the new one flat out across you, then the old hand, sat on top
-  of the both of you. Back to the arch - or to the last place you'd got past:
-  the bakery, the fountain, the pot stall or the fish stall (it says which).
+  of the both of you. They've hardly landed and you're up again, straight
+  away, at the arch - or at the last place you'd got past: the bakery, the
+  fountain, the pot stall or the fish stall (it says which).
 - **The castle district.** Past the market it's quiet: gardens, hedges, a
   statue, and the castle at the end, the training grounds' wall off to the
   right of it. The kingdom's own music starts and you walk normally. There's
-  no going back the way you came.
+  nobody about up here. The guards, the whole market, the people on the
+  bridges and in the lane behind the houses: they've all gone (anyone you can
+  still see hurries off back the way you came), and it's just as empty if you
+  come back out of the castle. There's no going back the way you came.
 - **The town itself** has plenty going on that's only there to look at.
   - *Far off*: the old city, up on its crags in the haze, waterfalls coming
     down off them and an aqueduct from one to the other. Nearer, the towers:
@@ -1000,21 +1050,43 @@ elf.
     close up along the bottom, railings and flower boxes and ferns going by.
 
   None of it gets in your way, and none of it sees you.
-- **The hall.** [use] at the castle's door, through its hall, and out of the
-  door at the far end - which you bolt behind you. "phew, no more hiding!"
-- **The training grounds**: sand, targets, dummies, racks of weapons, and an
-  iron gate at the far end. "woah! a whole training ground?" "i can just
-  tell this is a rich kingdom." Then something hits the door you bolted.
-  Again. Again. And it's in pieces, and a guard comes through it: the big
-  one. "hey, put your hands up!" "oh, come on!" Run for the gate at the far
-  end and [jump] as you get there to go over it. You can't outrun him,
-  you've only got a start on him. If he catches you first, it's all of it
-  again from the gate you came in over (the guards' talk too, but you can
-  skip it).
-- **Outside.** Over, and down the other side: out in the forest again, the
-  kingdom's wall behind you, and him at the bars of the gate, rattling them
-  and shaking his fist, until he gives up and goes. For now, that's where it
-  stops.
+- **The hall.** [use] at the castle's door, and this is where you can tell
+  they've got money. A long marble hall under a dark blue-green vault with
+  gold stars on it, its ribs springing off the tops of the pillars like the
+  boughs of a tree. Between one pillar and the next, something different
+  every time: a stained-glass window (the golden tree, the white stag, the
+  moon over the castle), its colours thrown down across the floor; the fire,
+  a king over it, a chair either side and a cat asleep on the hearth; a
+  tapestry of a hunt over a long table; the books, and a tall clock. Suits of
+  armour, orange trees in tubs, urns, marble heads, portraits, a gallery
+  along the top. The floor's polished so you can see it all in it, and
+  there's a red carpet the length of the place with gold leaves down the
+  middle. The fire, the candles, the chandeliers and the clock are all going,
+  and dust turns in the light from the windows. Nobody's in. Out of the door
+  at the far end - which you bolt behind you. "phew, no more hiding!"
+- **The training grounds**, out the back, with the castle standing over the
+  whole length of them: towers, battlements, flags. Along the foot of it a
+  covered walk with lamps lit in it, full of shields and spears and helmets
+  and armour. Out on the sand, everything a guard could want to hit: straw
+  dummies, sandbags swinging, a quintain turning in the wind, a climbing
+  wall, targets with arrows in them (and round them), a straw stag; racks, a
+  grindstone, a gong; and in the middle a ring marked out with a green leaf
+  in it, and the royal box over that, thrones and a striped awning and all.
+  Pigeons, two braziers, water out of a lion's mouth. And an iron gate at the
+  far end. "woah! a whole training ground?" "i can just tell this is a rich
+  kingdom." Then something hits the door you bolted. Again. Again. And it's
+  in pieces, and a guard comes through it: the big one. "hey, put your hands
+  up!" "oh, come on!" Run for the gate at the far end and [jump] as you get
+  there to go over it. You can't outrun him, you've only got a start on him.
+- **Caught.** If he gets near enough first, he jumps. He's off the ground at
+  your back, your bow goes one way and his halberd the other, and you're flat
+  on your front in the sand with him on top of you. Close up, the handcuffs
+  go on, one wrist and then the other. Then he stands you up and marches you
+  off, and it's all of it again from the gate you came in over (the guards'
+  talk too, but you can skip it).
+- **Out.** Over, and down the other side: out in the forest again, the
+  kingdom's wall behind you and him on the wrong side of the bars. What's
+  out there is the next part (see "Round the back of the kingdom").
 - **The guards** are three, and no two alike:
   - the old hand: tall and straight-backed, silver hair and a neat silver
     beard, an officer's helm with a crest of gold leaves, a green cape, a
@@ -1031,15 +1103,14 @@ elf.
   in here, and so are the tips: along the bottom they'd be over everybody in
   the street.)
 - You can't fight in here, and nothing can hurt you: being caught is all
-  there is. The HUD's hidden. The recall only works outside ("not in here.
-  the flash would give you away."). Hold [esc] to skip a cutscene, and being
-  caught. Nothing between the gate and outside is kept (`story.kingdom` once
-  you're in, `story.escaped` once you're out): continuing a save starts you
-  just down off the gate, or once you're out, outside.
+  there is. The HUD's hidden, and the recall doesn't work ("not in here. the
+  flash would give you away."). Hold [esc] to skip a cutscene, and being
+  caught. Nothing between the one gate and the other is kept (`story.kingdom`
+  once you're in, `story.escaped` once you're out): continuing a save starts
+  you just down off the front gate, or once you're out, round the back.
 - Music: "The song that plays during the sneaking in that kingdom"
-  (`sneakMusic`) from coming over the gate to the end of the market, then
-  "Elven Kingdom" (`kingdomMusic`) from the castle district on. Outside,
-  none: just the forest.
+  (`sneakMusic`) from coming down off the gate to the end of the market, then
+  "Elven Kingdom" (`kingdomMusic`) from the castle district on.
 - Lines: yours in `Voicelines/Elven Kingdom/Boy` (and the forest's
   `(Greenever Forest7)` and `(8)`); the girl's aren't recorded yet, so hers
   are words only (and the guards still say "him"). The guards' are in
@@ -1052,32 +1123,224 @@ elf.
 
 Code: `js/game/states/kingdom-state.js` (what happens where: the guards'
 scene, hiding, being caught and seen, the crowd, the castle, the lock, the
-big guard and the chase, outside; who's where in the market and what they do:
-`FOLK`), `js/game/play/kingdom.js` (the place: the lane, the guards' street,
-the market, the district, the houses' doors and peeking out of them, the
-castle's hall, the grounds, outside the back gate; what you can hide behind:
-`COVER`), `js/game/play/kingdom-street.js` (everything in the town that's
-only to look at: where it all goes, and whatever in it moves),
+big guard and the chase; who's where in the market and what they do: `FOLK`),
+`js/game/play/kingdom.js` (the place: the lane, the guards' street, the
+market, the district, the houses' doors and peeking out of them, the castle,
+the grounds; what you can hide behind: `COVER`),
+`js/game/play/kingdom-street.js` (everything in the town that's only to look
+at: where it all goes, and whatever in it moves), `js/game/play/castle.js`
+(the same, for the castle's hall and the training grounds),
 `js/game/play/elves.js` (everyone in it: what they're doing, which way
 they're looking, what they make of you, coming to look where you're hiding,
-the '?' and '!', the strips on the street), `js/data/kingdom-scene.js`
-(what's said, by whom),
-`js/art/kingdom-art.js` (the houses, the stalls, the fountain, what you duck
-behind), `js/art/kingdom-views.js` (the old city and the towers far off, the
-next street's roofs, the castle, the hall, the grounds, the back gate, the
-view from the top of the gate), `js/art/kingdom-town.js` (the city up in the
-trees and who's on its bridges, the lanterns, the signs, the lines, the
-awnings, what's by the doors and on the cobbles, the district's gardens, the
-pigeons), `js/art/kingdom-green.js` (the grass, and everything growing in it
-or stood about in it: the gaps, the gardens, the pond, the oak, the hens),
-`js/art/gate-art.js` (the gate from inside), and a folder of their own,
-`js/art/elves/`: `guards.js` (the guards' looks and animations),
-`guard-portraits.js` (their portraits) and `civilians.js` (the townsfolk's
-looks and animations). Your sneaking, hiding, rolling, backing off, being
-jumped on and collared, and getting over both gates are in
+the '?' and '!', the strips on the street, going home),
+`js/data/kingdom-scene.js` (what's said, by whom), `js/art/kingdom-art.js`
+(the houses, the stalls, the fountain, what you duck behind),
+`js/art/kingdom-views.js` (the old city and the towers far off, the next
+street's roofs, the castle from the street, the back gate),
+`js/art/castle-hall.js` (the hall, and what's in it),
+`js/art/castle-grounds.js` (the training grounds, and what's in them),
+`js/art/kingdom-town.js` (the city up in the trees and who's on its bridges,
+the lanterns, the signs, the lines, the awnings, what's by the doors and on
+the cobbles, the district's gardens, the pigeons), `js/art/kingdom-green.js`
+(the grass, and everything growing in it or stood about in it: the gaps, the
+gardens, the pond, the oak, the hens), `js/art/gate-art.js` (the gate from
+inside), and a folder of their own, `js/art/elves/`: `guards.js` (the guards'
+looks and animations), `guard-portraits.js` (their portraits), `civilians.js`
+(the townsfolk's looks and animations) and `cuffs.js` (the handcuffs going
+on, close up). Your sneaking, hiding, rolling, backing off, being jumped on,
+being flattened and cuffed, and getting over both gates are in
 `js/art/hero-anims.js` (and you from behind, going in at a door or down the
 gate, in `js/art/hero-back.js`); the doors, the bolt, the pounding, the
-guards' boots and the pile-on, the bars and the pigeons in
+guards' boots and the pile-on, the handcuffs, the bars and the pigeons in
+`js/systems/audio.js`.
+
+## Round the back of the kingdom
+
+Over the back gate and into the forest again: the same one, a long way
+further on.
+
+- **Out.** You land, and the big guard gets to the bars too late. He rattles
+  them, shakes his fist at you, and goes off to tell someone. And then
+  everything's back to normal: your bow's in your hands, your health and your
+  face are back in the corner, your moves work. Nobody comes after you. Run.
+  (Stand about for five seconds and you're told to.)
+- **The commotion.** A good way from the castle there's something going on in
+  the trees up ahead, and it's a cutscene. You, running at the camera, the
+  forest going by, a look back over your shoulder; then a noise, and it makes
+  you jump. Behind the nearest big tree, quick, and a look round the edge of
+  it: two men all in black, and between them an elf, her arm out in front of
+  a little girl. Their eyes, which is all there is to see of them. Hers, her
+  teeth gritted, going from one of them to the other and back, her sister
+  hanging on to her arm. And yours, wide - and then your brows come down.
+  Nobody says a word in it.
+- **The spies.** Then it's all from the side, and it's a talk: forty-nine
+  lines, the longest there is. They're after somebody for their boss, and
+  this one's feisty. So how about the kid instead? The big sister goes for
+  the one who said it, and gets shoved over; next thing, he's got the little
+  one under his arm, kicking, and his friend's got a knife out for the green
+  stone round her neck ("isn't that like a tracker?"). "no!" And there's an
+  arrow in the arm with the knife. "hey, how about you go pick on people your
+  own size, huh?" The one who's holding her drops her and comes at you, and
+  gets one in the shoulder. The third arrow stays on the string: "hurry up
+  and leave before i start aiming for the head next time i shoot." They look
+  at that for a bit. They look at each other. They go, a step at a time, and
+  then a lot faster. The two sisters just stare.
+- **The sisters.** They hang on to each other for a moment, elysia gets her
+  bow out of the grass, and they come over to say thank you, which you're in
+  no mood for. You tell her what sort of day you've had, and it's the same as
+  with koa's "you WHAT?!": the music scratches off, there's a moment of
+  nothing, and then a hit for each of "20", "damn" and "minutes", and every
+  bird for miles goes up. She's the third princess of four. (The first one
+  left.) The fourth's behind her. "right here." "hi!" They sneak out all the
+  time, it turns out, and the spies were on their way in. Then she asks who
+  shot you all the way out here, and you tell her his name - and she goes
+  white, and her eyes fill up, and "i have to go", and she's off into the
+  trees. You both shout after her. She doesn't stop.
+- **Ellia comes with you**, from then on. She keeps up: a walk if you walk,
+  flat out on her little legs if you run, a jump if you've gone up something,
+  and if you leave her a long way behind she comes running in from the edge
+  of the screen. When you stop, she stops and looks up at you, and if you
+  stay stopped she finds something to do (a flower to look at, a hop,
+  swinging about with her hands behind her back). In a fight she can't look
+  (more of that further down). Nothing can touch her, and nothing goes for
+  her. She comes along by the recall as well: she's in the training room with
+  you, and back out again after.
+- **And on you go**, the two of you, after elysia. That's "The dark", below.
+- **Who they are:**
+  - elysia: an archer. Blonde, down to her hips, a braid round the crown of
+    it and a circlet of little green leaves; long ears, green eyes; an ivory
+    dress with a green bodice laced up the front, tall boots, a quiver at
+    her hip. Her bow's white wood and gold, and it's in the grass, out of
+    her reach, which is why she isn't using it.
+  - ellia: her baby sister, about six. The same hair in two bunches, tied up
+    in coral, the same eyes twice the size, a lavender frock with a white
+    collar, and the green stone on a cord round her neck.
+  - spy 1: broad, brows like caterpillars, a nick out of one of them, amber
+    eyes. Has his doubts. Has the knife.
+  - spy 2: lean, pale eyes, a scarf. Does the deciding.
+
+  The spies' mouths are under their cloths, so when they talk it's the cloth
+  that moves. And you've got a face for this that you haven't used before
+  (`ruthless`, in `js/art/portraits.js`: all in shadow, your eyes gone hard,
+  one edge of light down the front of you).
+- The recall works whenever you're free to go. Hold [esc] to skip any of it:
+  the landing, the cutscene, the talk. The save keeps how far you've got:
+  `story.escaped` once you're down off the gate, `story.commotion` once
+  you've seen the cutscene (continuing starts you at the talk), `story.ellia`
+  once the talk's over (it starts you in the clearing, the two of you),
+  `story.dark` once the light's gone (it starts you there).
+- Music: the forest's own (`forestMusic`) from when you start running. It
+  goes when you hear the noise, there's none while the spies are there (only
+  a low note under it all), and it's back once the sisters have got each
+  other. Koa's name stops it again, until you're on your way - and what
+  comes back then isn't quite the same song (`alteredMusic`).
+- Lines: all of them in `Voicelines/Greenever Forest/`: yours are `Boy`'s
+  `(9)` to `(24)`, theirs are in `Elysia`, `Ellia` and `Spies`. The girl's
+  aren't recorded yet, so hers are words only, at the same pace. They're in
+  `js/data/princess-scene.js`, with who does what while they're said and when
+  each bit of a line is said in its file: the words come up as you hear them,
+  and nobody's mouth moves while they're only drawing breath.
+
+### The dark
+
+With ellia along the forest's song comes back, only something's happened to
+it, and it's that one from here on. To look at, nothing's changed. What lives
+out here is what lived in the first forest (you've met). And there's somebody
+else.
+
+- **Spies.** The two who ran had friends, and it's ellia they want. They come
+  out of anywhere, any time: where they are is laid out along the way, but
+  how far on you are when one goes off, and how he does it, is different every
+  time you come through. Leaves come down on you, and then so does he. A bush
+  goes, and there's somebody jumping out of it. A pair of eyes in between the
+  trees, and then the rest of him steps out. Feet in the leaves, behind you.
+  Something small lands next to you, and it's all smoke. Stand about too long
+  and they'll come to you.
+  - a red scarf: a knife, and never still. In, and round about just out of
+    your reach, or clean over your head to do it from the other side; then
+    down behind the blade, and right through where you were standing. He
+    ducks under the odd arrow.
+  - a green scarf: a lot of knives. Keeps well off and throws them, one, or
+    three at once in a fan (jump it, block it, or be somewhere else). Get in
+    close and he's gone over backwards in a puff of smoke.
+
+  Only one of them comes at you at a time: the rest wait for him to finish.
+  When they've had it they go up in smoke.
+- **Ellia can't look.** As soon as there's anything after you she's off to
+  wherever there's least of it, one side of you or the other and never out of
+  sight, and there she stands with both hands over her eyes. (Now and then
+  there's a gap in the fingers. She wishes she hadn't.) If it comes her way
+  she's off somewhere else, her hands still up. Nobody touches her. When it's
+  gone quiet: a cheer.
+- **The light goes.** There's some black in the mist after a while, and the
+  sunbeams aren't what they were. Then every bird in the place goes the other
+  way, and the dark comes over the whole forest at once, from up ahead: no
+  sun, no sky. "what's going on?" says ellia. "what the... why is the
+  sky...?" says you. From there on it's fog, and it's black: in among the
+  trees, up behind you, over your feet, down through the leaves. The further
+  you go the more of it there is, till all that's left of the forest is the
+  bit round the two of you, and that's getting smaller. If something out
+  there's after you, its eyes are the first you see of it. It's three or four
+  minutes to the end of it, with the fights.
+- **The black soul**, in all that, much as the other two go. The last of the
+  fog shuts over everything, the two of you too. Then, on the right, two red
+  eyes in it ("huh?"). It tears open, and there it is ("what the-"). Its
+  hand comes up at you with red light gathering in it, as the desert's did -
+  but there's two of you to get out of the way this time. You turn round, get
+  both arms round ellia, the both of you screaming, and dive under it with
+  her: an impact frame, slow motion, the beam burning a way clean through the
+  fog and a hole in the ground behind you, over you go, and up on one knee
+  with her still held tight. "what the hell is that?!" And, to her: "it's all
+  right! stay behind me!" Round behind you she goes.
+- **Its weakness**, out here, is light. After the close look at it ("wait a
+  second.", "it seems like a boss type of enemy..."), there's a thought of
+  its own: close on you, an arrow aimed straight up ("if i shoot at the sky
+  while it's down..."), and close on it, with daylight coming down on it
+  through all that ("...i could probably bring light to see better": only
+  what you're thinking of, timed off the recording by `at` in
+  `js/data/forest-scene.js`). And then, as ever, "if i hit it enough, it'll
+  probably drop."
+- **The roar.** It draws itself up ("but if not...") and roars, and it blows
+  the fog off half the forest, and the leaves with it. You're dug in between
+  it and ellia, an arm round her, taking all of it; she's down behind you
+  with her hands over her ears, bawling, and the tears going past with
+  everything else. (No close shot for it: it's the size of the thing you're
+  meant to be looking at. The two of you show through the red, though, so
+  you can see what's become of you.) "then i'm freaking screwed!" The
+  fight's to come: for now it's gary's, as from the others.
+- Hold [esc] to skip the light going, or the black soul (straight to
+  gary's). Die out there and you come round where you fell, and whoever you
+  hadn't killed is somewhere else by then. The recall works, fog and all.
+- The new lines: `Boy(Greenever Forest25)` (the sky) and `(26)` ("stay
+  behind me!"), `Ellia(7)` and `Ellia(scream)`, and `boy(greenever forest
+  weakness)` in `Voicelines/Black Soul/Boy`. The rest of what you say to it
+  is what you said to the desert's. There's no girl's of the new ones yet:
+  hers are words only.
+
+Code: `js/game/states/backwoods-state.js` (what happens when: the gate, the
+run, the noise, being on your way, the light going), and
+`js/game/states/woods-state.js` under it (what's the same about both ends of
+the forest: what turns up, webs, old arrows), `js/game/play/backwoods.js`
+(the place: the wall and the gate from outside, the clearing, how far it is to
+everything),
+`js/game/films/commotion-film.js` (the cutscene), `js/game/play/ambush.js`
+(the talk, and everything that happens in it), `js/game/play/companion.js`
+(ellia, once she's with you), `js/game/play/spy-foes.js` (the rest of the
+spies, and where they come out of), `js/game/play/dark-forest.js` and
+`js/art/gloom-art.js` (the light going, and the fog),
+`js/game/play/forest-soul.js` (the black soul in it) and
+`js/game/play/soul-scene.js` (what it does the same way everywhere: the
+frostlands' is built on it too), `js/data/princess-scene.js` (what's said, by
+whom) and `BACK` in `js/data/forest-scene.js` (the same, in the dark),
+`js/art/elves/princesses.js` (the two of them: looks, animations),
+`js/art/elves/princess-portraits.js` (their portraits),
+`js/art/elves/princess-film.js` (the two of them close up, for the cutscene),
+`js/art/spies.js`, `spy-portraits.js` and `spy-film.js` (the same three
+things for the spies), `js/art/elves/face-kit.js` (what all four portraits
+are made of). Your side of it - out from behind the tree, the arrow held on
+the string, all the shouting, and everything you do with ellia in your arms
+or behind you - is in `js/art/hero-anims.js`; the noise in the trees, the low
+note, the knife, the arrows going in and the shove, the spies, and the fog in
 `js/systems/audio.js`.
 
 ## The arcane dimension
@@ -1121,7 +1384,7 @@ up your staff and look round ("where am i?" / "where am i now?").
   - Or hold [E] to make it again from scratch: 40 mana, standing still, the
     staff planted, for a second and a bit. A hit spoils it. You can do this
     once it's 25% gone, or broken.
-  - Knocked out, you come round where you fell with the barrier made again,
+  - Die, and you come round where you fell with the barrier made again,
     and whatever it was has gone.
 - **It doesn't end** (yet). Clouds a long way down, crystals the size of
   mountains standing up out of them, a ringed planet, rune circles the size of
@@ -1181,26 +1444,76 @@ the meter on the HUD (`renderHudExtra` in `js/game/play/hud.js`), and the
 fizzing hands, putting the barrier up and making it again in
 `js/art/hero-anims.js`.
 
+## Dying
+
+Your health runs out, anywhere, and it goes like this (`NT.Death`,
+`js/game/play/death.js`; every place you can fight in has one):
+
+- **The blow.** Everything stops dead for an eighth of a second: impact
+  frames, white on black and then black on white, you and whatever did it cut
+  out as flat shapes in a burst of lines. (Not with the visual effects
+  setting off.)
+- **The fall.** Slow at first, the picture closing in on you to twice its
+  size. What hit you decides how you go: from the front, off your feet and
+  onto your back; from behind, onto your face; a bounce, a slide, and that's
+  you. The mana radiation has nothing to throw you with, so your knees go and
+  over you go. In the water (or thrown into it) you go limp and drift up
+  through your own bubbles. Your weapon flies out of your hand and lands
+  wherever it lands - and in sand, snow or grass a sword sticks in, point
+  first. The song winds down like a record with its plug pulled out, and the
+  wind drops.
+- **The grey.** As you hit the ground the colour drains out of everything,
+  from the edges in, till all that's left of it is what's lying round you.
+- **The menu** (`js/ui/screens/death-screen.js`). "you" and "died" land one
+  after the other, hard enough to crack, and the last letter doesn't quite
+  hold. Under you, what got you, and a word on the subject
+  (`js/data/death-lines.js`: every creature has a few of its own, and every
+  place). Your ghost comes up out of you with a halo on and has a look at
+  what it's come up out of. **try again**, and it's fists up, and back down
+  into you it goes; **quit to menu**, and it waves you off. (It lets you know
+  what it thinks of the choice you're on, too.)
+- **Coming back.** Trying again whites out and you wake up with a gulp of
+  air, all your health back, wherever that place puts you (each says so in
+  its own section). Dying costs you nothing: what you've killed stays dead
+  and what you've got you've still got. (Ellia, if she's with you, spends it
+  down on the ground with her head in her hands. She's very glad to see you
+  up.)
+
+Once you've hit the ground, attack, jump, use, enter or a click hurries all
+of it along: about a second and a half till you can try again, instead of
+three and a half. There's no pausing, no bag and no recall while it's on. A
+recall that's already charging gets you out alive, on your last bit of health.
+
+What a hit's from comes with it (`by`, on whatever's handed to
+`NT.Player.takeHit`, `hurt` or `knockOut`: the creature, or a word like
+'water'), and a creature's `kind` is what its lines go by. A place says what
+it wants to with `onDeath()` (there and then: the ring's crowd cheers),
+`comeRound()` (where you wake up, and what's still about) and `deathPlace`
+(whose lines). The impact frames are `js/gfx/impact.js`; the letters, the
+loose weapon, the ghost and its halo are `js/art/death-art.js`.
+
 ## No farming
 
 Every enemy you kill stays dead, everywhere, for good: the facility's
 guards and robots, everything out in the desert, the crabs in the water
 holes, everything on top of the wall, everything in the frostlands (and the
-goblins in its cave), everything in the forest and everything in the arcane dimension. Being knocked out, the recall, leaving and coming
-back, closing the game and continuing the save: none of it brings back
+goblins in its cave), everything in the forest (both ends of it, and the
+spies) and everything in the arcane dimension. Dying, the recall, leaving and
+coming back, closing the game and continuing the save: none of it brings back
 anything you've killed, so there's no grinding the same enemies for
-experience. (What you only ran past, or what knocked you out, is still about.)
+experience. (What you only ran past, or what got you, is still about.)
 The save keeps a short id for each kill (`killed` in the progress: where the
 enemy was placed, e.g. `fsecurity.0`, `d12.0`, `c3.1`, `w2.0`, `i4.0`,
-`g4.0`, `a4.0`, `k1.2`). The desert's, the frostlands', the forest's and the dimension's
-creatures come from fixed spots along the way for this (`DesertState.spots()`,
-`FrostState.spots(x)`, `ForestState.spots(x)`, `ArcaneState.spots(x)`). The
-dimension doesn't end yet, so there's always more further on; the forest's
-stop a way short of its gate, and in the elven kingdom over it there's nothing
-to kill (being caught is all there is).
+`g4.0`, `b3.0`, `s2.1`, `a4.0`, `k1.2`). The desert's, the frostlands', the
+forest's and the dimension's creatures come from fixed spots along the way for
+this (`NT.BiomeState.Spots`: each place has its own), and so do the spies
+behind the kingdom, wherever it is they jump out at you from
+(`NT.SpyFoes.Lurkers`). The dimension doesn't end yet, so there's always more
+further on; the forest's stop a way short of its gate, and in the elven kingdom
+over it there's nothing to kill (being caught is all there is).
 (The frostlands' run out a way short of the cave; the cave's goblins come in three fixed lots, `CaveState.LOTS`.) (A
 hat's rabbits aren't kept track of: they're worth nothing, and they go when the hat does. Nor are the cave ring's
-goblins: they're worth nothing either, and a knockout in the ring brings the wave back.)
+goblins: they're worth nothing either, and dying in the ring brings the wave back.)
 
 ## Voice lines
 
@@ -1214,9 +1527,9 @@ folder for where it's said, and its path goes in the config.
 | `Neutral/` Boy, Girl | reactions used in more than one place: the "huh?" (`Boy(9)` / `Girl(13)`) and the screams |
 | `Koa's Room/` Boy, Girl, Koa | the talk with koa: `Boy(1)`-`(13)`, `Girl(1)`-`(16)` and `Girl(extra)`; his `Koa(n)`, and `Koa(n)[girlv]` for hers |
 | `Marifad Desert/` Boy, Girl, Draxal | out in the desert, in the barn and up on the great desert wall |
-| `Black Soul/` Boy, Girl | what you say when the black soul turns up (and out in the frostlands, `(glacial frostlands weakness)`: the snowballs) |
+| `Black Soul/` Boy, Girl | what you say when the black soul turns up (and out in the frostlands, `(glacial frostlands weakness)`: the snowballs; and in the forest, `(greenever forest weakness)`: the light, no girl's yet) |
 | `Glacial Frostlands/` Boy, Girl, Vuka | in the frostlands: `Boy(Glacial Frostlands1)`-`(3)` and `(5)`-`(7)` (no `(4)`) out in the snow, `(8)`-`(11)`, `(confusion about cave)`, `(grunt, breaks lock and jaildoor)` and `(woah)` in the cave / `Girl(...)`; the talk in the cell: `Boy(Glacial Frostlands12)`-`(26)` (no girl's yet) and `Vuka(1)`-`(21)`, and talking to her again after: `Vuka(if we try to talk to her again)`; on the way on, pushing through the storm: `(struggling to get through snowstorm)` (hers is missing its closing bracket) |
-| `Greenever Forest/` Boy, Girl | out in the forest: `Boy(Greenever Forest1)`-`(4)` / `Girl(...)`; at the gate `(5)` (`boy(Greenever Forest 5)`) and `(6)`, and in the kingdom `(7)` and `(8)` (the boy's only, so far) |
+| `Greenever Forest/` Boy, Girl, Elysia, Ellia, Spies | out in the forest: `Boy(Greenever Forest1)`-`(4)` / `Girl(...)`; at the gate `(5)` (`boy(Greenever Forest 5)`) and `(6)`, and in the kingdom `(7)` and `(8)` (the boy's only, so far); round the back of the kingdom: `Boy(Greenever Forest9)`-`(24)`, and once the light's gone `(25)` and `(26)` (`(21)` has a space in it; no girl's yet), `Elysia(1)`-`(16)`, `Ellia(1)`-`(7)` and `Ellia(scream)`, and the spies' `Spy(1)[1]`-`[3]` and `Spy(2)[1]`-`[6]`, with what each of them says to an arrow in `[scream]` |
 | `Elven Kingdom/` Boy, Elf Guards, Elf Civilians | over the gate: your `Boy(noticing the 2 guards)`, `boy(if caught by the elf civillians)`, `Boy(if caught by the civillians then trampled on by guards)`, `boy(reaction to locking the door between the hall and the training grounds)`, `Boy(examining the training ground)` and `(...grounds2)`, `boy(reaction after elf guard 3 breaks in)` (no girl's yet); the guards' `Elf Guard(1)`, `(2)` and their `(1[if caught])` / `(2[if caught])`, `elf guard(if u get caught by civillians)[1]` (an mp4 at first: the mp3 beside it is what plays) and `[2]`, and the big one's `Elf guard(3[...])`; the townsfolk's `Random elf cilvillian(if u get caught1)`, `(...2)` and `Random elf civillian(if u get caught3)` |
 | `Arcane Dimension/` Boy, Girl | in the arcane dimension: `Boy(Arcane Dimension1)`-`(4)` / `Girl(...)` |
 
@@ -1238,10 +1551,12 @@ Whisper model.
 The big ones play like a film (`js/game/states/film-state.js`): black bars,
 shots cut together, the camera drifting and pushing in over them, their own
 sounds, then on to wherever the story goes next. Hold [esc] a second to skip
-one. So far there's the cell's (`js/game/films/cell-film.js`) and the
-barn's (`js/game/films/barn-film.js`); the black soul's is older, and still
-plays inside the roof's own state (`js/game/states/roof-state.js`), and out
-in the frostlands inside theirs (`js/game/play/frost-soul.js`).
+one. So far there's the cell's (`js/game/films/cell-film.js`), the barn's
+(`js/game/films/barn-film.js`), the one over the top of the elven kingdom's
+gate (`js/game/films/gate-film.js`) and the commotion round the back of it
+(`js/game/films/commotion-film.js`); the black soul's is older, and still
+plays inside the roof's own state (`js/game/states/roof-state.js`), and out in
+the frostlands inside theirs (`js/game/play/frost-soul.js`).
 
 - **All painted in code**, bigger and finer than the game's sprites: places
   painted as if lit, then each frame's light multiplied over them (torch glows,
@@ -1251,23 +1566,35 @@ in the frostlands inside theirs (`js/game/play/frost-soul.js`).
   side. The barn's inside is worked out ray by ray from wherever the camera
   is - its walls, roof, beams, bales and drums, and the light too: the
   storm's through the doorway (dust in it), the beams down through the rust
-  holes, the lamps' once they're on.
+  holes, the lamps' once they're on. The castle over the gate
+  (`js/art/castle-view.js`) is one set of numbers drawn at two sizes: small
+  enough to see all of, and three times that to go up it close to. The ground
+  you run over in the woods behind it is a patch of grass seen from above,
+  laid down flat a row at a time from wherever you've got to, and everything
+  you run past gets smaller as it goes.
 - **You** (`js/art/hero-film.js`): from the front or the back, any size, or
-  from up above; walking, looking round, startled, breathing; as you are on
-  your save. Your face is acted: the eyes (serious, wide, shocked), brows that
-  move, a drop of sweat, shock lines, going pale - painted over you after
-  you're lit, so a new look on your face costs next to nothing. **Vuka**
-  (`js/art/samurai-art.js`): all of her, chains and all, or close on her
-  face, eyes opening (a little, or right up to wide: the cell's only has them
-  open a little), brows moving. **Draxal** (`js/art/draxal-film.js`): sat
-  against the wall, built, legs out, hurt, slumped over or not, his head hanging or
-  lolled; or close on his face, one eye shut, opening, looking, going wide,
-  his brows going, his mouth parted or not. No shine in anybody's eyes:
-  they're plain.
+  from up above; walking, running flat out, looking round, startled,
+  breathing, hauling yourself over a rail, flat up against a tree; in the
+  dark or out in the sun; as you are on your save. Your face is acted: the
+  eyes (serious, wide, shocked), brows that move, a drop of sweat, shock
+  lines, going pale - painted over you after you're lit, so a new look on
+  your face costs next to nothing. **Vuka** (`js/art/samurai-art.js`): all of
+  her, chains and all, or close on her face, eyes opening (a little, or right
+  up to wide: the cell's only has them open a little), brows moving.
+  **Draxal** (`js/art/draxal-film.js`): sat against the wall, built, legs
+  out, hurt, slumped over or not, his head hanging or lolled; or close on his
+  face, one eye shut, opening, looking, going wide, his brows going, his
+  mouth parted or not. **Elysia and ellia**
+  (`js/art/elves/princess-film.js`): the pair of them, all of them or close:
+  elysia's arm out, her head going from one side to the other and her eyes
+  going first, her teeth gritted, her hair in the wind; ellia behind the arm,
+  looking, gasping, ducking. **The spies** (`js/art/spy-film.js`): from
+  behind, closing in, or just their eyes. No shine in anybody's eyes: they're
+  plain.
 - **Said out loud**: `film.say(line)` plays a voice line and puts its words
   in the black bar along the bottom (no dialogue box in a film).
 - **No hitches.** Every frame a film needs is painted before it's wanted,
-  under the black at the start, a slice a frame (a second or so: the cell's
+  under the black at the start, a slice a frame (a second or two: the cell's
   has your steps going on in the dark meanwhile).
 - The camera works between pixels, so a slow push-in glides instead of
   stepping a pixel at a time.
@@ -1327,6 +1654,7 @@ Menu:
 - Mouse: hover/click everything. Many background characters are clickable.
 - Keyboard: arrows or WASD to move focus, Enter/Space to select, Esc to go
   back. In settings, Q/E switch tabs.
+- There's a word you can type, too (see "The record room").
 
 Game (defaults; rebind them in settings > controls, mouse buttons included):
 
@@ -1344,6 +1672,7 @@ Game (defaults; rebind them in settings > controls, mouse buttons included):
 | inventory | I / Tab |
 | skill tree | T / O |
 | pause | Esc / P |
+| hurry it up (dying) | attack, jump, use, enter, a click |
 | admin panel | F9 (not rebindable) |
 
 On the forest's gate the climb wants W, Space, A and D themselves (or the
@@ -1362,6 +1691,7 @@ Voicelines/           the voice lines: a folder per place, a folder per voice in
                       (see "Voice lines")
 tools/transcribe.js   Whisper: what's said in a voice line, for its subtitles (not in the game)
 tools/shots.js        screenshots of the game, from anywhere in it (not in the game)
+tools/song-levels.js  listens to the songs, for the record room to move to (not in the game)
 js/
   core/      namespace, config, utils (math/easing/rng), events, storage,
              game loop (fixed 60 Hz; an error in a frame shows an "oops"
@@ -1370,8 +1700,10 @@ js/
   gfx/       color ramps, PixelBuffer (procedural pixel art), sprites,
              bitmap fonts, renderer (scaling/letterboxing), camera,
              particles, pixel lighting, dither transitions, shockwaves,
-             relief (figures lit by their shape, for the cutscenes)
-  data/      the classes, items, skill trees, and what's said in each scene
+             relief (figures lit by their shape, for the cutscenes), impact
+             frames
+  data/      the classes, items, skill trees, what's said in each scene, how
+             loud each song is as it goes, and what it says when you die
   systems/   settings (schema + persistence), keybinds, input, audio,
              name filter, hero sheet (stats/xp/skills/gear), save slots
   art/       palettes, side-view character generator, props + critters,
@@ -1379,24 +1711,38 @@ js/
              guards' animations, the robots / door / shutters, the
              cutscenes' figures (you up close, vuka in the cell, draxal hurt), the
              cell from the side, vuka herself (sprite + portrait), the forest's
-             gate, the elven kingdom (its town and the green behind it, castle
-             and grounds), you from behind (climbing, going in at doors)
-    elves/   the elven kingdom's guards (+ their portraits) and townsfolk
+             gate, the elven kingdom (its town and the green behind it, the
+             castle's hall and its training grounds, the whole castle from the
+             top of the gate), you from behind (climbing, going in at doors),
+             the two spies (+ their portraits, and them up close), the record
+             room, and a sleeve for every song in it, what dying's drawn with
+             (the letters, your ghost, your weapon out of your hand), the
+             black fog
+    elves/   the elven kingdom's guards (+ their portraits) and townsfolk,
+             the handcuffs, and two of its princesses (+ their portraits, and
+             them up close)
   world/     actors + speech bubbles, background scene base class,
              background registry, the four scenes, the underground,
-             the foreman (the guy under the menu)
+             the foreman (the guy under the menu), the record room (under
+             the menu too)
   ui/        theme, widgets, cursor, toasts, logo, class cards, humor, screens
-  game/      menu, slots, class select, play and koa states, then where you
-             land (biome: what they share; desert, frost and its cave and the
-             cell in it, forest and the elven kingdom over its gate, arcane),
+  game/      menu, the record room, slots, class select, play and koa
+             states, then where you land (biome: what they share; desert,
+             frost and its cave and the cell in it, forest, the elven kingdom
+             over its gate and the backwoods round the back of that - woods:
+             what those have in common with the forest - and arcane),
              the film state (cutscenes), Game (wires every system)
-    films/   the cutscenes, a file each (the cell's, the barn's)
-    play/    player, class kits, moves, status effects, turrets, VFX, dummy,
+    films/   the cutscenes, a file each (the cell's, the barn's, the gate's,
+             the commotion's), and what they paint with
+    play/    player, dying, class kits, moves, status effects, turrets, VFX, dummy,
              enemies (guards, robots), projectiles, physics, facility,
              the breakout (door, sections, checkpoints), the desert, the
              frostlands (its cave, and the black soul out in the white), the
-             forest (and its gate), the elven kingdom (the place, and everyone
-             in it), the arcane dimension, HUD
+             forest (and its gate), the elven kingdom (the place, its castle,
+             and everyone in it), the backwoods (the place, the ambush there,
+             ellia, who comes with you, the spies who'd rather she didn't,
+             the black fog, and the black soul in that), what the black
+             soul's scenes have in common, the arcane dimension, HUD
   main.js    entry point
 ```
 
@@ -1448,11 +1794,19 @@ of everything. Add its `<script>` after
 each time the game starts, then the songs shuffle. `classMusic` loops on the
 class select, `desertMusic` out in the marifad desert, `frostMusic` in the
 glacial frostlands, `goblinMusic` ("Goblin Wave") in the cave goblins' ring,
-`forestMusic` in the greenever forest, `sneakMusic` sneaking into the elven
-kingdom and `kingdomMusic` in it from the castle district on, `arcaneMusic` in
-the arcane dimension, and `sounds` lists
-the sound files ("bwap", "bwapmultiple"); every other sound effect is
-synthesized. To move the files into `assets/`, only those paths change.
+`forestMusic` in the greenever forest (and again round the back of the elven
+kingdom, and `alteredMusic` there from when ellia's with you), `sneakMusic`
+sneaking into the elven kingdom and `kingdomMusic` in
+it from the castle district on (and as you first see it, over the gate),
+`arcaneMusic` in the arcane dimension, and `sounds` lists the sound files
+("bwap", "bwapmultiple"); every other sound effect is synthesized. To move
+the files into `assets/`, only those paths change.
+
+A new song only has to be in there, with an `id`, a `title` and a `src`, to be
+on the wall of the record room too (which holds 16). Run
+`node tools/song-levels.js` (it needs ffmpeg) and the room keeps its beat;
+until then it only sways. Its sleeve's plain stripes until it gets one of its
+own, by its id, in `SLEEVES` in `js/art/record-art.js`.
 
 ## What persists
 

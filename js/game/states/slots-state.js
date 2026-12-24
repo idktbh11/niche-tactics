@@ -84,10 +84,11 @@
         // past koa, the story's out where your class landed (NT.Hero.biome: js/game/states/desert-state.js,
         // frost-state.js, forest-state.js or arcane-state.js picks up where it was); up the great desert wall, it's on top of it
         // (js/game/states/walltop-state.js), or in its roof (js/game/states/roof-state.js); in the frostlands' cave, it's in
-        // there (js/game/states/cave-state.js); over the forest's gate, it's in the elven kingdom (js/game/states/kingdom-state.js)
+        // there (js/game/states/cave-state.js); over the forest's gate, it's in the elven kingdom (js/game/states/kingdom-state.js),
+        // and out over that one's back gate, in the woods behind it (js/game/states/backwoods-state.js)
         onComplete: () => {
           const st = (slot.progress && slot.progress.story) || {};
-          g.states.change(st.roof ? 'roof' : st.walltop ? 'walltop' : st.inCave ? 'cave' : st.kingdom ? 'kingdom' : st.koa ? NT.Hero.biome(slot.classId) : 'play', { slot });
+          g.states.change(st.roof ? 'roof' : st.walltop ? 'walltop' : st.inCave ? 'cave' : st.escaped ? 'backwoods' : st.kingdom ? 'kingdom' : st.koa ? NT.Hero.biome(slot.classId) : 'play', { slot });
         },
       });
     }

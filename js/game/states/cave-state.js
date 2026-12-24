@@ -11,7 +11,7 @@
  *               and it closes behind you:
  *               three waves (WAVES: beat 4, then 8, then 12), fighters jumping in over the crowd a few at a time, the
  *               crowd cheering them on (and booing you) - to their music (Goblin Wave). The ring's goblins are worth no
- *               experience. Knocked out, the wave starts again. Win the third and the crowd runs for it.
+ *               experience. Die, and the wave starts again. Win the third and the crowd runs for it.
  *   the camp    past the ring, their camp, left empty (they ran). In the open tent there's a chest, and in the chest a
  *               winter coat: on it goes, hood and all (snow and ice can't hurt you in it, and out in the snowstorm you
  *               walk as you would anywhere: js/game/play/player.js, js/game/states/frost-state.js).
@@ -30,7 +30,7 @@
  * far as you'd got); story.ring once the ring's won, story.coat once the coat's yours, story.jail once the cell's open
  * (and story.vuka, once the talk in there's had).
  * Every frame of yours is drawn on the way in (it's dark yet), and the goblins' a few at a time after (warmQueue). Goblins killed outside the ring stay dead (k<lot>.<n>);
- * knocked out, you come round short of the first lot you hadn't finished, and they're all back. Hold [pause] to skip a
+ * die, and you come round short of the first lot you hadn't finished, and they're all back. Hold [pause] to skip a
  * cutscene. The facility recall works in here (not in the ring), and brings you back to the same spot.
  */
 (function (NT) {
@@ -65,8 +65,6 @@
   const FIGHT = ['idle', 'walk', 'run', 'jumpUp', 'jumpFall', 'land', 'flail', 'collapse', 'taunt', 'drop', 'hurt', 'lie', 'standUp'];
   const MOVES = { club: ['swingWind', 'swing'], spear: ['jabWind', 'jab'], thrower: ['scoop', 'throw'] };
   const CHEER = ['bounce', 'cheer', 'jeer', 'gasp', 'flee'];
-  const KO_LINES = ['flattened by goblins. when you come round, they\'re back where they were.', 'down. you can hear them giggling somewhere.'];
-  const RING_KO = ['knocked out in the ring. the crowd loves it. the wave starts again.', 'down. the crowd goes wild. again, then.'];
 
   class CaveState extends NT.BiomeState {
     /** params: { slot, arrive (in from the blizzard), fromCell (back out of the cell), x (back by the recall), recalled } */
@@ -955,51 +953,45 @@
       return list;
     }
 
-    /** Knocked out: in the ring, the wave starts again; anywhere else, you come round short of the first lot you hadn't finished. */
-    onKnockOut() {
-      const g = this.game, p = this.player, self = this, R = this.ring;
-      const inRing = R.phase === 'wave' || R.phase === 'break';
-      g.toasts.show(pick(inRing ? RING_KO : KO_LINES), { duration: 3.5 });
-      if (inRing) this.crowdReact('cheer', 1, F.CHEERS, 'crowdCheer');
-      g.scripts.start((function* () {
-        yield 1.1;
-        g.fadeColor = '#000000';
-        const out = g.tweens.to(g, { fade: 1 }, 0.5, { ease: Ease.inQuad });
-        yield () => out.done;
-        self.projectiles = self.projectiles.filter((pr) => !pr.hostile);
-        if (inRing) {
-          for (const e of self.foes) if (e.ring) e.gone = true;
-          self.foes = self.foes.filter((e) => !e.ring);
-          p.body.x = Cv.RING.x - 50;
-          R.phase = 'wave';
-          R.kills = 0;
-          R.sent = 0;
-          R.next = 3.5; // (you're getting up)
-          R.banner = { text: 'wave ' + (R.wave + 1), sub: 'again', time: 0 };
-        } else {
-          // the first lot you hadn't finished off (and every one after it) is back where it was
-          let reset = -1;
-          for (let i = 0; i < LOTS.length; i++) {
-            if (self.lots[i].spawned && self.foes.some((e) => e.lot === i && !e.dead)) {
-              reset = i;
-              break;
-            }
-          }
-          if (reset >= 0) {
-            for (const e of self.foes) e.gone = true;
-            self.foes = [];
-            for (let i = reset; i < LOTS.length; i++) Object.assign(self.lots[i], { spawned: false, met: false });
-            p.body.x = Math.max(Cv.START_X, LOTS[reset].at - 170);
-          }
+    /** In the middle of a wave, in the ring? */
+    get fighting() {
+      return this.ring.phase === 'wave' || this.ring.phase === 'break';
+    }
+
+    get deathPlace() {
+      return this.fighting ? 'ring' : 'cave';
+    }
+
+    onDeath() {
+      if (this.fighting) this.crowdReact('cheer', 1, F.CHEERS, 'crowdCheer');
+    }
+
+    /** In the ring, the wave starts again; anywhere else, you come round short of the first lot you hadn't finished. */
+    comeRound() {
+      const p = this.player, R = this.ring;
+      this.projectiles = this.projectiles.filter((pr) => !pr.hostile);
+      if (this.fighting) {
+        for (const e of this.foes) if (e.ring) e.gone = true;
+        this.foes = this.foes.filter((e) => !e.ring);
+        p.body.x = Cv.RING.x - 50;
+        R.phase = 'wave';
+        R.kills = 0;
+        R.sent = 0;
+        R.next = 3; // (you're getting up)
+        R.banner = { text: 'wave ' + (R.wave + 1), sub: 'again', time: 0 };
+      } else {
+        // the first lot you hadn't finished off (and every one after it) is back where it was
+        const reset = LOTS.findIndex((_, i) => this.lots[i].spawned && this.foes.some((e) => e.lot === i && !e.dead));
+        if (reset >= 0) {
+          for (const e of this.foes) e.gone = true;
+          this.foes = [];
+          for (let i = reset; i < LOTS.length; i++) Object.assign(this.lots[i], { spawned: false, met: false });
+          p.body.x = Math.max(Cv.START_X, LOTS[reset].at - 170);
         }
-        p.body.y = FLOOR;
-        p.body.vx = 0;
-        p.body.vy = 0;
-        p.facing = 1;
-        self.camX = self.cameraFor(p.x);
-        yield 0.5;
-        g.tweens.to(g, { fade: 0 }, 0.7, { ease: Ease.outQuad });
-      })());
+      }
+      p.body.y = FLOOR;
+      p.facing = 1;
+      this.camX = this.cameraFor(p.x);
     }
 
     /** The recall: to the facility, and back to here after (not in the ring: they won't let you). */

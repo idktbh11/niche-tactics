@@ -79,7 +79,6 @@
     }
     return spots;
   }
-  const KO_LINES = ['the heat gets you. you lie there a while. the desert doesn\'t care.', 'face down in the sand. when you come round, whatever it was has wandered off.'];
 
   class DesertState extends NT.BiomeState {
     /** params: { slot, x (where to be, back from the facility), recalled (came by the recall) } */
@@ -545,30 +544,17 @@
       super.useItem(id);
     }
 
-    /** Down in the sand: you come round where you fell (out of the water), and whatever it was has gone. */
-    onKnockOut() {
-      const g = this.game, p = this.player, self = this;
-      g.toasts.show(pick(KO_LINES), { duration: 3.5 });
+    onDeath() {
       this.poisoned = 0;
-      g.scripts.start((function* () {
-        yield 1.1;
-        g.fadeColor = '#000000';
-        const out = g.tweens.to(g, { fade: 1 }, 0.5, { ease: Ease.inQuad });
-        yield () => out.done;
-        self.clearOut();
-        const P = self.level.poolAt(p.x);
-        if (P) {
-          p.body.x = p.x - P.x0 < P.x1 - p.x ? P.x0 - 16 : P.x1 + 16;
-          p.body.y = self.level.floor;
-          p.body.vx = 0;
-          p.body.vy = 0;
-          p.water = null;
-        }
-        p.breath = 1;
-        self.camX = p.x - W / 2;
-        yield 0.5;
-        g.tweens.to(g, { fade: 0 }, 0.7, { ease: Ease.outQuad });
-      })());
+    }
+
+    /** Down in the sand: you come round where you fell (out of the water), and whatever it was has gone. */
+    comeRound() {
+      const p = this.player, P = this.level.poolAt(p.x);
+      this.clearOut();
+      if (P) p.body.x = p.x - P.x0 < P.x1 - p.x ? P.x0 - 16 : P.x1 + 16;
+      p.body.y = this.level.floor;
+      this.camX = p.x - W / 2;
     }
 
     /** Everything out here gone (it turns up again as you go on). */

@@ -1,6 +1,7 @@
 /*
  * The Black Soul: what's waiting in the control room on top of the great desert wall when the lights go out - and
- * out in the white at the end of the glacial frostlands (js/game/play/frost-soul.js). A tall thing made of black
+ * out in the white at the end of the glacial frostlands (js/game/play/frost-soul.js), and in the black fog at the end
+ * of the greenever forest (js/game/play/forest-soul.js). A tall thing made of black
  * fire - a flaming body, a flaming head, red eyes - floating over the floor, trailing smoke where legs would be.
  *
  *   frame(pose, t)  its body, flames and all, for a pose at a moment: { canvas, ax, ay } (ax, ay: the point on

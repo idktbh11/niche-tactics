@@ -5,7 +5,9 @@
  *   twice in a row (the main theme opens each session), waits for the first
  *   user gesture if autoplay is blocked, and skips files that fail to load
  *   (one warning, no console spam). It can also fade out, or repeat a single
- *   song outside the shuffle (the class select theme).
+ *   song outside the shuffle (the class select theme; any of them, in the
+ *   record room under the menu), says how far into it it's got, and winds
+ *   down to a stop like a record with its plug pulled (dying does that).
  *   Two interchangeable backends:
  *     ElementBackend  - streams through an <audio> element. Default; works in
  *                       browsers, Electron and from file://.
@@ -25,6 +27,9 @@
   const { clamp, approach, pick } = NT.Utils;
 
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+
+  // the slowest a song will play (browsers won't go under a sixteenth): under that, it's stopped
+  const SLOWEST = 0.07;
 
   class ElementBackend {
     constructor(onEnded, onError) {
@@ -57,6 +62,21 @@
       this.el.loop = on;
     }
 
+    /** How fast it's going round (1: as it should be) - and how low it sounds with it. */
+    setRate(rate) {
+      this.el.preservesPitch = false;
+      this.el.playbackRate = rate;
+    }
+
+    /** How far into the song it is, and how long the song is, in seconds (0 until that's known). */
+    get position() {
+      return this.el.currentTime || 0;
+    }
+
+    get length() {
+      return Number.isFinite(this.el.duration) ? this.el.duration : 0;
+    }
+
     /** True while the element hasn't received any data at all. */
     get stalled() {
       return this.el.readyState === 0;
@@ -79,7 +99,8 @@
       this.buffer = null;
       this.source = null;
       this.offset = 0;
-      this.startedAt = 0;
+      this.startedAt = 0; // (as if it had been at this rate since the beginning)
+      this.rate = 1;
       this.token = 0;
       this.loop = false;
     }
@@ -117,21 +138,39 @@
           this.onEnded();
         };
         const offset = this.offset % this.buffer.duration;
+        src.playbackRate.value = this.rate;
         src.start(0, offset);
-        this.startedAt = this.ctx.currentTime - offset;
+        this.startedAt = this.ctx.currentTime - offset / this.rate;
         this.source = src;
       });
     }
 
     pause() {
       if (!this.source) return;
-      this.offset = (this.ctx.currentTime - this.startedAt) % this.buffer.duration;
+      this.offset = this.position;
       this._stopSource();
+    }
+
+    setRate(rate) {
+      const at = this.source ? (this.ctx.currentTime - this.startedAt) * this.rate : 0;
+      this.rate = rate;
+      if (!this.source) return;
+      this.source.playbackRate.value = rate;
+      this.startedAt = this.ctx.currentTime - at / rate;
     }
 
     setLoop(on) {
       this.loop = on;
       if (this.source) this.source.loop = on;
+    }
+
+    get position() {
+      if (!this.buffer) return 0;
+      return (this.source ? (this.ctx.currentTime - this.startedAt) * this.rate : this.offset) % this.buffer.duration;
+    }
+
+    get length() {
+      return this.buffer ? this.buffer.duration : 0;
     }
 
     _stopSource() {
@@ -171,6 +210,7 @@
       this.loopTrack = null; // set while one song repeats outside the shuffle
       this.volume = 1;
       this.fade = 0;
+      this.fadeIn = cfg.musicFadeIn; // how long the song that's on takes to come up, in seconds
       this.fadeOut = 0; // length of a running stop() fade, in seconds
       this.duck = 1;
       this.duckTarget = 1;
@@ -181,6 +221,10 @@
       this.warned = false;
       this.loadToken = 0;
       this.stallTime = 0;
+      this.speed = 1; // how fast it's playing (windDown, windUp), what that's on its way to, and how long the whole way takes
+      this.speedTo = 1;
+      this.speedSec = 1;
+      this.wound = false; // (wound right down, and stopped)
       this.backend = this._makeBackend(typeof window.nw !== 'undefined' && !!AudioContextClass);
     }
 
@@ -199,6 +243,15 @@
 
     get current() {
       return this.track;
+    }
+
+    /** How far into the song that's on it is, and how long that is, in seconds (0 until it's known). */
+    get position() {
+      return this.backend.position;
+    }
+
+    get length() {
+      return this.backend.length;
     }
 
     start() {
@@ -231,11 +284,13 @@
         return;
       }
       this.index = i;
+      this.fadeIn = this.cfg.musicFadeIn;
       NT.Storage.session.set(this.sessionKey, i);
       this._loadTrack(this.tracks[i]);
     }
 
     _loadTrack(track) {
+      this._fullSpeed();
       this.track = track;
       this.state = 'starting';
       this.fadeOut = 0;
@@ -340,17 +395,46 @@
       this.backend.pause();
     }
 
-    resume() {
+    /** Go on from where pause() left it (fadeIn: how many seconds it takes to come up, if not what it was). */
+    resume(fadeIn = this.fadeIn) {
+      this.fadeIn = fadeIn;
       this.pausedByGame = false;
       if (this.state === 'paused') this._play();
     }
 
-    /** Repeat one song outside the shuffle (e.g. the class select theme). */
-    playLoop(track) {
+    /**
+     * Repeat one song outside the shuffle (e.g. the class select theme). fadeIn: how many seconds it takes to come up
+     * (the config's, unless you say); hold: only get it ready - it waits for resume().
+     */
+    playLoop(track, { fadeIn = this.cfg.musicFadeIn, hold = false } = {}) {
       if (!track || this.state === 'unavailable') return;
       this.loopTrack = track;
-      this.pausedByGame = false;
+      this.fadeIn = fadeIn;
+      this.pausedByGame = hold;
       this._loadTrack(track);
+    }
+
+    /** Repeat the song that's on, from wherever it's got to, instead of going on to the next one. */
+    keep() {
+      if (!this.track || this.state === 'unavailable') return;
+      if (this.state === 'gap') this._load(this._pickNext()); // (between two songs: the next one, then)
+      this.loopTrack = this.track;
+      this.backend.setLoop(true);
+    }
+
+    /**
+     * The other way about: a song of the playlist's own that's being repeated plays on to its end, and the rest of the
+     * playlist after it. False if it isn't one of those (then it's stop() and backToPlaylist(), whenever suits).
+     */
+    letGo() {
+      const i = this.tracks.indexOf(this.track);
+      if (i < 0 || this.state === 'stopped' || this.state === 'unavailable') return false;
+      this.index = i;
+      NT.Storage.session.set(this.sessionKey, i);
+      this.loopTrack = null;
+      this.backend.setLoop(false);
+      this.resume();
+      return true;
     }
 
     /** Back to the shuffled playlist: leaves a loop, undoes stop(), or resumes a pause. */
@@ -371,10 +455,48 @@
       else this._halt();
     }
 
+    /** Wind it down to a stop, getting slower and lower - like a record, with its plug pulled. windUp() starts it off again. */
+    windDown(seconds = 1.2) {
+      if (this.state !== 'playing' && this.state !== 'starting') return;
+      this.speedTo = 0;
+      this.speedSec = seconds;
+    }
+
+    /** ...and back up to speed, from where it stopped. */
+    windUp(seconds = 0.8) {
+      if (this.speedTo === 1) return;
+      this.speedTo = 1;
+      this.speedSec = seconds;
+      if (!this.wound) return;
+      this.wound = false;
+      this.speed = SLOWEST;
+      this.backend.setRate(SLOWEST);
+      const p = this.backend.play();
+      if (p && p.catch) p.catch(() => {});
+    }
+
+    _wind(dt) {
+      if (this.speed === this.speedTo || this.wound || this.state !== 'playing') return;
+      this.speed = approach(this.speed, this.speedTo, dt / this.speedSec);
+      if (this.speed > SLOWEST) {
+        this.backend.setRate(this.speed);
+      } else if (this.speedTo === 0) {
+        this.wound = true;
+        this.backend.pause();
+      }
+    }
+
+    _fullSpeed() {
+      this.speed = this.speedTo = 1;
+      this.wound = false;
+      this.backend.setRate(1);
+    }
+
     _halt() {
       this.loadToken++;
       this.fadeOut = 0;
       this.backend.pause();
+      this._fullSpeed();
       if (this.state !== 'unavailable') this.state = 'stopped';
     }
 
@@ -406,14 +528,16 @@
         this.fade = approach(this.fade, 0, dt / this.fadeOut);
         if (this.fade <= 0) this._halt();
       } else if (this.state === 'playing') {
-        this.fade = approach(this.fade, 1, dt / this.cfg.musicFadeIn);
+        this.fade = approach(this.fade, 1, dt / Math.max(0.01, this.fadeIn));
       }
       this.duck = approach(this.duck, this.duckTarget, dt * 2.5);
+      this._wind(dt);
       this._applyVolume();
     }
 
     _applyVolume() {
-      this.backend.setVolume(clamp(this.volume * this.fade * this.duck, 0, 1));
+      const slow = Math.min(1, this.speed / 0.4); // (wound down, it's quieter too, by the end)
+      this.backend.setVolume(clamp(this.volume * this.fade * this.duck * slow, 0, 1));
     }
   }
 
@@ -595,6 +719,50 @@
     dizzy: { play: (s, t) => s.tone(t, { type: 'sine', f0: 700, f1: 260, dur: 0.5, vol: 0.06 }) },
     ding: { minGap: 0.2, play: (s, t) => s.tone(t, { type: 'triangle', f0: 1760, dur: 0.3, vol: 0.025 }) },
     poof: { play: (s, t) => s.noise(t, { dur: 0.3, vol: 0.12, type: 'lowpass', f0: 1800, f1: 200 }) },
+    // the record room, under the menu (js/game/states/ost-state.js): the word that gets you in, its neon catching (a
+    // switch, a buzz, another, and it stays), a record sliding out of its sleeve, the needle coming off one, and going
+    // down on the next (with the crackle before the song)
+    secretWord: {
+      play: (s, t) => {
+        [523, 659, 784, 1175].forEach((f, i) => s.tone(t + i * 0.07, { type: 'triangle', f0: f, dur: i === 3 ? 0.42 : 0.16, vol: 0.12 }));
+        s.tone(t + 0.21, { type: 'square', f0: 2350, dur: 0.2, vol: 0.015, filter: lp(4200) });
+      },
+    },
+    neonOn: {
+      play: (s, t) => {
+        crack(s, t, 0.3);
+        thump(s, t, 190, 80, 0.08, 0.2);
+        for (const [at, dur, vol] of [[0.12, 0.06, 0.09], [0.27, 0.07, 0.09], [0.46, 0.6, 0.11]]) {
+          s.tone(t + at, { type: 'sawtooth', f0: 120, dur, vol, filter: { type: 'bandpass', freq: 960, q: 1.4 } });
+          s.noise(t + at, { dur: 0.02, vol: 0.12, type: 'highpass', f0: 3800, attack: 0.002 });
+        }
+      },
+    },
+    sleeve: {
+      minGap: 0.08,
+      play: (s, t) => {
+        s.noise(t, { dur: 0.17, vol: 0.16, type: 'bandpass', f0: 1500, f1: 4600, q: 0.9, attack: 0.05 });
+        s.noise(t + 0.13, { dur: 0.09, vol: 0.07, type: 'highpass', f0: 5200, attack: 0.02 });
+      },
+    },
+    needleUp: {
+      minGap: 0.08,
+      play: (s, t) => {
+        s.noise(t, { dur: 0.05, vol: 0.13, type: 'bandpass', f0: 2600, f1: 700, q: 1.6, attack: 0.003 });
+        thump(s, t + 0.01, 170, 80, 0.06, 0.13);
+      },
+    },
+    needleDown: {
+      minGap: 0.08,
+      play: (s, t) => {
+        thump(s, t, 120, 55, 0.12, 0.26);
+        s.noise(t, { dur: 0.04, vol: 0.14, type: 'bandpass', f0: 1200, q: 1.2, attack: 0.002 });
+        s.noise(t + 0.03, { dur: 0.7, vol: 0.02, type: 'bandpass', f0: 3000, q: 0.5, attack: 0.05 });
+        for (let i = 0; i < 16; i++) {
+          s.noise(t + 0.05 + Math.pow(Math.random(), 1.4) * 0.75, { dur: 0.008 + Math.random() * 0.01, vol: 0.05 + Math.random() * 0.13, type: 'bandpass', f0: 1800 + Math.random() * 3600, q: 1.4, attack: 0.001 });
+        }
+      },
+    },
     // something flying at the screen, then hitting it (class select)
     swish: { minGap: 0.05, play: (s, t) => s.noise(t, { dur: 0.24, vol: 0.12, type: 'bandpass', f0: 500, f1: 2800, q: 1.1, attack: 0.18 }) },
     slam: {
@@ -964,10 +1132,124 @@
         s.tone(t, { type: 'square', f0: 330, f1: 220, dur: 0.1, vol: 0.05, filter: lp(1200) });
       },
     },
-    ko: {
+    // --- dying (js/game/play/death.js, js/ui/screens/death-screen.js)
+    dieBlow: {
+      // the one that does it: a crack and a boom, and then your ears ringing in the quiet
       play: (s, t) => {
-        s.tone(t, { type: 'sine', f0: 340, f1: 60, dur: 0.8, vol: 0.28 });
-        thump(s, t + 0.15, 120, 40, 0.3, 0.32);
+        crack(s, t, 0.7);
+        thump(s, t, 150, 26, 0.75, 0.75);
+        s.noise(t, { dur: 0.3, vol: 0.5, type: 'lowpass', f0: 2600, f1: 160 });
+        s.tone(t, { type: 'square', f0: 96, f1: 30, dur: 0.3, vol: 0.12, filter: lp(480) });
+        shaped(s, t + 0.05, { dur: 2.2, wave: 'sine', f0: 3150, f1: 3080, env: [[0.12, 0.03], [0.7, 0.018], [2.2, 0]] });
+        s.tone(t + 0.1, { type: 'sine', f0: 420, f1: 62, dur: 1.1, vol: 0.15, attack: 0.05 });
+      },
+    },
+    dieLand: {
+      // all of you, into the ground
+      play: (s, t) => {
+        thump(s, t, 128, 34, 0.34, 0.75);
+        s.noise(t, { dur: 0.16, vol: 0.5, type: 'lowpass', f0: 900, f1: 160 });
+        s.noise(t + 0.02, { dur: 0.09, vol: 0.18, type: 'bandpass', f0: 1500, f1: 700, q: 0.8 });
+        thump(s, t + 0.09, 90, 40, 0.16, 0.25);
+      },
+    },
+    dieDrop: {
+      // a bit of you: a knee, a hand, the rest of you catching up
+      minGap: 0.06,
+      play: (s, t) => {
+        thump(s, t, 140, 52, 0.13, 0.36);
+        s.noise(t, { dur: 0.07, vol: 0.22, type: 'lowpass', f0: 800, f1: 220 });
+      },
+    },
+    dieClatter: {
+      // your weapon, hitting the ground without you (o.small: settling)
+      minGap: 0.05,
+      play: (s, t, o) => {
+        const v = o.small ? 0.5 : 1;
+        [0, 0.055, 0.125].slice(0, o.small ? 2 : 3).forEach((at, i) => {
+          const f = 620 - i * 90 + Math.random() * 80;
+          s.tone(t + at, { type: 'triangle', f0: f, f1: f * 0.8, dur: 0.07, vol: 0.22 * v * (1 - i * 0.25), attack: 0.002 });
+          s.noise(t + at, { dur: 0.03, vol: 0.3 * v * (1 - i * 0.25), type: 'bandpass', f0: 1900, q: 1.4, attack: 0.002 });
+        });
+      },
+    },
+    dieStick: {
+      // ...or sticking in it, and humming about it
+      play: (s, t) => {
+        s.noise(t, { dur: 0.05, vol: 0.5, type: 'bandpass', f0: 1300, f1: 600, q: 0.9, attack: 0.002 });
+        thump(s, t, 210, 80, 0.09, 0.35);
+        for (let i = 0; i < 9; i++) s.tone(t + 0.03 + i * 0.05, { type: 'triangle', f0: 215 - i * 3, dur: 0.05, vol: 0.13 * (1 - i / 9), attack: 0.004 });
+      },
+    },
+    dieYou: {
+      // the first word: a slab of something heavy, dropped
+      play: (s, t) => {
+        thump(s, t, 118, 32, 0.55, 0.7);
+        s.noise(t, { dur: 0.22, vol: 0.36, type: 'lowpass', f0: 1500, f1: 120 });
+        s.noise(t, { dur: 0.04, vol: 0.24, type: 'bandpass', f0: 2600, q: 0.8, attack: 0.002 });
+      },
+    },
+    dieDied: {
+      // the second: a heavier one, a bit of it coming off, and a low chord gone sour under it
+      gain: 0.85,
+      play: (s, t) => {
+        thump(s, t, 98, 24, 0.95, 0.95);
+        s.noise(t, { dur: 0.36, vol: 0.5, type: 'lowpass', f0: 1900, f1: 90 });
+        crack(s, t, 0.45);
+        for (let i = 0; i < 7; i++) s.noise(t + 0.09 + i * 0.05 + Math.random() * 0.04, { dur: 0.03, vol: 0.13 * (1 - i / 9), type: 'bandpass', f0: 1100 + Math.random() * 1600, q: 2.2, attack: 0.002 });
+        [65.4, 77.8, 98, 138.6].forEach((f, i) => shaped(s, t + 0.02, { dur: 2.6, wave: i < 3 ? 'sawtooth' : 'triangle', f0: f, f1: f * 0.94, filter: lp(620), env: [[0.03, 0.075], [0.7, 0.045], [2.6, 0]] }));
+      },
+    },
+    dieSlip: {
+      // the last letter, not quite holding: a scrape, a tock
+      play: (s, t) => {
+        s.noise(t, { dur: 0.14, vol: 0.1, type: 'bandpass', f0: 700, f1: 420, q: 2.4, attack: 0.03 });
+        thump(s, t + 0.12, 260, 110, 0.07, 0.2);
+        s.noise(t + 0.12, { dur: 0.03, vol: 0.14, type: 'bandpass', f0: 1500, q: 1.2, attack: 0.002 });
+      },
+    },
+    ghostUp: {
+      // out it comes: a breath in, and something like a saw being bowed, a long way off
+      play: (s, t) => {
+        shaped(s, t, { dur: 1.3, type: 'bandpass', f0: 500, f1: 1500, q: 1.2, env: [[0.7, 0.07], [1.3, 0]] });
+        [0, 0.012].forEach((at, i) => shaped(s, t + at, { dur: 1.5, wave: 'sine', f0: 392 * (1 + i * 0.006), f1: 784 * (1 + i * 0.006), env: [[0.35, 0.05], [1, 0.035], [1.5, 0]] }));
+      },
+    },
+    ghostPerk: {
+      minGap: 0.2,
+      play: (s, t) => {
+        s.tone(t, { type: 'sine', f0: 660, f1: 1180, dur: 0.16, vol: 0.09, attack: 0.02 });
+        s.tone(t + 0.1, { type: 'sine', f0: 990, f1: 1480, dur: 0.2, vol: 0.06, attack: 0.02 });
+      },
+    },
+    ghostWave: {
+      minGap: 0.2,
+      play: (s, t) => {
+        s.tone(t, { type: 'sine', f0: 880, f1: 660, dur: 0.18, vol: 0.08, attack: 0.02 });
+        s.tone(t + 0.15, { type: 'sine', f0: 700, f1: 480, dur: 0.26, vol: 0.07, attack: 0.02 });
+      },
+    },
+    ghostIn: {
+      // back down into you
+      play: (s, t) => {
+        s.tone(t, { type: 'sine', f0: 1400, f1: 240, dur: 0.34, vol: 0.12, attack: 0.02 });
+        whoosh(s, t, 2400, 420, 0.34, 0.5, 1.1, 0.06);
+        thump(s, t + 0.31, 160, 60, 0.14, 0.35);
+      },
+    },
+    ghostOff: {
+      // off it goes
+      play: (s, t) => {
+        shaped(s, t, { dur: 1.3, wave: 'sine', f0: 620, f1: 1240, env: [[0.2, 0.05], [1.3, 0]] });
+        shaped(s, t, { dur: 1.2, type: 'bandpass', f0: 1200, f1: 3200, q: 1.4, env: [[0.3, 0.05], [1.2, 0]] });
+      },
+    },
+    comeBack: {
+      // everything rushing back in, all at once, and stopping: you're here
+      play: (s, t) => {
+        shaped(s, t, { dur: 0.42, type: 'bandpass', f0: 380, f1: 4200, q: 0.8, env: [[0.36, 0.42], [0.42, 0]] });
+        [392, 587.3, 784].forEach((f, i) => s.tone(t + 0.06 + i * 0.05, { type: 'triangle', f0: f, dur: 0.7 - i * 0.1, vol: 0.08 }));
+        chime(s, t + 0.3, [1568, 2349], 0.7, 0.045);
       },
     },
     interrupt: {
@@ -4779,10 +5061,11 @@
     gateGrab: {
       // a hand on the doors (planks, iron): a knock, a scuff of boots on the wood
       minGap: 0.06,
-      play: (s, t) => {
-        thump(s, t, 210, 110, 0.06, 0.22);
-        s.noise(t, { dur: 0.05, vol: 0.14, type: 'bandpass', f0: 900, q: 1.4, attack: 0.003 });
-        s.noise(t + 0.05, { dur: 0.1, vol: 0.1, type: 'bandpass', f0: 1300, f1: 700, q: 0.9, attack: 0.01 });
+      play: (s, t, o) => {
+        const v = o.volume || 1;
+        thump(s, t, 210, 110, 0.06, 0.22 * v);
+        s.noise(t, { dur: 0.05, vol: 0.14 * v, type: 'bandpass', f0: 900, q: 1.4, attack: 0.003 });
+        s.noise(t + 0.05, { dur: 0.1, vol: 0.1 * v, type: 'bandpass', f0: 1300, f1: 700, q: 0.9, attack: 0.01 });
       },
     },
     gateLeap: {
@@ -4809,11 +5092,22 @@
         s.noise(t + 0.35, { dur: 0.6, vol: 0.06, type: 'bandpass', f0: 700, f1: 400, q: 0.7, attack: 0.1 });
       },
     },
-    kingdomView: {
-      // the whole kingdom down there: a slow climb of bright notes, ringing on
-      play: (s, t) => {
-        [523.3, 659.3, 784, 987.8, 1174.7].forEach((f, i) => shaped(s, t + i * 0.16, { dur: 2.2 - i * 0.2, wave: 'triangle', f0: f, f1: f, env: [[0.04, 0.05], [0.8, 0.03], [2 - i * 0.2, 0]] }));
-        shaped(s, t, { dur: 3, wave: 'sine', f0: 130.8, f1: 130.8, env: [[0.8, 0.08], [2, 0.05], [3, 0]] });
+    castleReveal: { gain: 0.6,
+      // you open your eyes, over the top of the gate, and there's the kingdom: a harp run up, the air filling with light -
+      // and at `hit` seconds (the cut to it), all of it at once, ringing on. (In D: the kingdom's own song comes in under it)
+      play: (s, t, o) => {
+        const hit = o.hit || 1.2, run = [220, 293.7, 370, 440, 493.9, 587.3, 740, 880, 987.8, 1174.7];
+        run.forEach((f, i) => {
+          const at = t + 0.12 + (hit - 0.16) * (i / run.length) ** 0.9, v = 0.05 + i * 0.008;
+          s.tone(at, { type: 'triangle', f0: f, f1: f, dur: 0.9, vol: v });
+          s.tone(at, { type: 'sine', f0: f * 2, f1: f * 2, dur: 0.5, vol: v * 0.4 });
+        });
+        shaped(s, t, { dur: hit + 0.5, type: 'highpass', f0: 3200, f1: 6800, q: 0.5, env: [[hit * 0.5, 0.02], [hit, 0.11], [hit + 0.5, 0]] });
+        const T = t + hit;
+        thump(s, T, 74, 36, 1.3, 0.6);
+        s.noise(T, { dur: 2.8, vol: 0.1, type: 'highpass', f0: 5200, f1: 3800, attack: 0.01 });
+        [73.4, 110, 146.8, 220].forEach((f, i) => shaped(s, T, { dur: 3, wave: 'sawtooth', f0: f, f1: f, filter: lp(620), env: [[0.05, 0.075 - i * 0.01], [1.2, 0.04], [3, 0]] }));
+        [587.3, 740, 880, 1174.7, 1480].forEach((f, i) => s.tone(T + i * 0.035, { type: 'sine', f0: f, f1: f, dur: 3 - i * 0.25, vol: 0.075 - i * 0.008 }));
       },
     },
     // --- the elven kingdom (js/game/states/kingdom-state.js) -----------------------------------------------
@@ -4914,12 +5208,25 @@
         shaped(s, t + 0.05, { dur: 0.26, wave: 'sawtooth', f0: 230 / k, f1: 110 / k, filter: lp(700), env: [[0.02, 0.09], [0.12, 0.05], [0.26, 0]] }); // ("oof")
       },
     },
-    slapGround: {
-      // a hand, flat on the cobbles: all right, all right
+    cuffClack: {
+      // an iron cuff, snapped shut round a wrist: the ratchet running, and home - clack - and the links swinging
       minGap: 0.05,
       play: (s, t) => {
-        s.noise(t, { dur: 0.05, vol: 0.32, type: 'bandpass', f0: 1500, f1: 800, q: 0.9, attack: 0.001 });
-        thump(s, t, 210, 120, 0.05, 0.18);
+        for (let i = 0; i < 4; i++) s.noise(t + i * 0.014, { dur: 0.012, vol: 0.2, type: 'bandpass', f0: 3400 + i * 260, q: 3, attack: 0.001 });
+        const at = t + 0.062;
+        s.noise(at, { dur: 0.05, vol: 0.55, type: 'bandpass', f0: 2300, f1: 1300, q: 1.1, attack: 0.001 });
+        thump(s, at, 240, 120, 0.06, 0.4);
+        chime(s, at, [1480, 2610, 3890], 0.26, 0.07, 'triangle');
+        for (let i = 0; i < 3; i++) s.tone(at + 0.1 + i * 0.07, { type: 'triangle', f0: 2700 - i * 260, dur: 0.05, vol: 0.035 * (1 - i * 0.25), attack: 0.002 });
+      },
+    },
+    cuffTug: {
+      // you, pulling at them: the links gone taut, and that's as far as they go
+      minGap: 0.1,
+      play: (s, t) => {
+        for (let i = 0; i < 4; i++) s.tone(t + i * 0.022, { type: 'triangle', f0: 1900 + Math.random() * 900, dur: 0.05, vol: 0.06, attack: 0.002 });
+        s.noise(t + 0.08, { dur: 0.05, vol: 0.3, type: 'bandpass', f0: 1700, q: 1.6, attack: 0.001 });
+        chime(s, t + 0.08, [1160, 1930], 0.22, 0.05, 'triangle');
       },
     },
     gateRattle: {
@@ -4932,6 +5239,234 @@
           s.noise(at, { dur: 0.03, vol: 0.12, type: 'bandpass', f0: 2200, q: 2, attack: 0.002 });
         }
         thump(s, t, 160, 90, 0.08, 0.2);
+      },
+    },
+    // --- round the back of it: the cutscene (js/game/films/commotion-film.js), and the ambush (js/game/play/ambush.js) ---
+    commotion: {
+      // something going on, a way off through the trees: feet in the leaves, two men keeping their voices down, somebody
+      // who isn't (all of it round the edges: no words in it) (near: not such a way off)
+      play: (s, t, o) => {
+        const k = o.near ? 1.5 : 1, lo = lp(o.near ? 1500 : 850);
+        // the men: low, and gruff, in turns
+        const men = [[0, 118, 0.16], [0.2, 132, 0.12], [0.36, 108, 0.24], [0.98, 92, 0.14], [1.16, 101, 0.3], [1.86, 124, 0.12], [2.02, 112, 0.26]];
+        for (const [at, f, d] of men) {
+          shaped(s, t + at, { dur: d, wave: 'sawtooth', f0: f, f1: f * 0.86, filter: { type: 'bandpass', freq: 480 }, env: [[0.03, 0.17 * k], [d * 0.7, 0.13 * k], [d, 0]] });
+          shaped(s, t + at, { dur: d, wave: 'triangle', f0: f, f1: f * 0.86, filter: lo, env: [[0.03, 0.12 * k], [d * 0.7, 0.09 * k], [d, 0]] });
+        }
+        // ...and her
+        for (const [at, f0, f1, d] of [[0.66, 430, 560, 0.2], [1.52, 520, 640, 0.12], [1.66, 600, 410, 0.24]]) {
+          shaped(s, t + at, { dur: d, wave: 'sawtooth', f0, f1, filter: { type: 'bandpass', freq: 1150 }, env: [[0.03, 0.1 * k], [d * 0.6, 0.08 * k], [d, 0]] });
+          shaped(s, t + at, { dur: d, wave: 'triangle', f0, f1, filter: lp(1400), env: [[0.03, 0.06 * k], [d * 0.6, 0.05 * k], [d, 0]] });
+        }
+        leaves(s, t + 0.5, 0.7, 0.13 * k, 10);
+        leaves(s, t + 1.5, 0.8, 0.15 * k, 12);
+        thump(s, t + 0.72, 130, 60, 0.12, 0.2 * k);
+        thump(s, t + 1.74, 120, 55, 0.14, 0.24 * k);
+      },
+    },
+    standoff: {
+      // nobody moving: two low notes that don't get on, a pulse under them, and something very thin and high (dur: how long, s)
+      play: (s, t, o) => {
+        const d = o.dur || 30, hold = (a, b) => [[2.4, a], [d * 0.5, b], [d - 3, a], [d, 0]];
+        shaped(s, t, { dur: d, wave: 'sawtooth', f0: 49, f1: 48.4, filter: lp(320), env: hold(0.05, 0.06) });
+        shaped(s, t, { dur: d, wave: 'sawtooth', f0: 51.9, f1: 51.6, filter: lp(300), env: hold(0.05, 0.06) });
+        shaped(s, t + 2, { dur: d - 2, wave: 'triangle', f0: 880, f1: 932, env: [[6, 0.006], [d * 0.6, 0.011], [d - 5, 0.012], [d - 2, 0]] });
+        shaped(s, t + 2, { dur: d - 2, wave: 'triangle', f0: 886, f1: 940, env: [[6, 0.006], [d * 0.6, 0.011], [d - 5, 0.012], [d - 2, 0]] });
+        for (let i = 0; 1.6 + i * 1.24 < d - 2; i++) {
+          const at = t + 1.6 + i * 1.24;
+          thump(s, at, 66, 44, 0.3, 0.13, 0.012);
+          thump(s, at + 0.3, 60, 42, 0.26, 0.08, 0.012);
+        }
+      },
+    },
+    shoveOff: {
+      // two hands in the chest, and off you go backwards
+      play: (s, t) => {
+        s.noise(t, { dur: 0.07, vol: 0.5, type: 'lowpass', f0: 1500, f1: 400, attack: 0.002 });
+        thump(s, t, 170, 62, 0.15, 0.62);
+        whoosh(s, t + 0.03, 900, 320, 0.32, 0.34, 0.9, 0.02);
+      },
+    },
+    knifeOut: {
+      // a knife, out of its sheath, by somebody who isn't in a hurry
+      play: (s, t) => {
+        s.noise(t, { dur: 0.13, vol: 0.36, type: 'bandpass', f0: 2600, f1: 5600, q: 2.2, attack: 0.03 });
+        chime(s, t + 0.1, [3136, 4699, 6272], 0.42, 0.07, 'triangle');
+      },
+    },
+    arrowStuck: {
+      // an arrow, in somebody: the whip of it getting there, a thud, and the shaft going on shivering
+      play: (s, t) => {
+        crack(s, t, 0.5);
+        thump(s, t, 210, 66, 0.15, 0.78);
+        s.noise(t, { dur: 0.09, vol: 0.55, type: 'lowpass', f0: 1300, f1: 380, attack: 0.002 });
+        for (let i = 0; i < 6; i++) s.tone(t + 0.05 + i * 0.034, { type: 'triangle', f0: 268 - i * 8, dur: 0.032, vol: 0.13 * (1 - i * 0.14), attack: 0.004 });
+      },
+    },
+    knifeFling: {
+      // ...and what he had in that hand, going off end over end
+      play: (s, t) => {
+        chime(s, t, [2217, 3520], 0.2, 0.09, 'triangle');
+        for (let i = 0; i < 6; i++) s.noise(t + 0.06 + i * 0.075, { dur: 0.05, vol: 0.24 * (1 - i * 0.13), type: 'bandpass', f0: 1900 + i * 160, q: 2, attack: 0.02 });
+      },
+    },
+    bowCreak: {
+      // the string held all the way back: wood and string, complaining
+      play: (s, t) => {
+        for (let i = 0; i < 7; i++) s.noise(t + i * 0.052 + Math.random() * 0.012, { dur: 0.026, vol: 0.8 * (0.7 + (i % 2) * 0.3), type: 'bandpass', f0: 640 + i * 34, q: 2.4, attack: 0.003 });
+        s.tone(t, { type: 'sawtooth', f0: 104, f1: 122, dur: 0.38, vol: 0.16, attack: 0.05, filter: { type: 'bandpass', freq: 620, q: 2 } });
+      },
+    },
+    // --- ...and after it: the rest of the spies (js/game/play/spy-foes.js) ---
+    spyStep: {
+      // feet that would rather you didn't hear them, in leaves that would rather you did (soft: they've nearly managed it)
+      minGap: 0.07,
+      play: (s, t, o) => {
+        const k = o.soft ? 0.5 : 1;
+        leaves(s, t, 0.05, 0.3 * k, 3);
+        thump(s, t, 118, 62, 0.05, 0.14 * k);
+      },
+    },
+    spyHop: {
+      // off the ground and away: a push, and cloth snapping round after it
+      minGap: 0.08,
+      play: (s, t) => {
+        whoosh(s, t, 420, 1500, 0.2, 0.42, 0.9, 0.03);
+        s.noise(t + 0.05, { dur: 0.05, vol: 0.3, type: 'bandpass', f0: 1100, f1: 700, q: 1.4, attack: 0.004 });
+        s.noise(t + 0.13, { dur: 0.05, vol: 0.18, type: 'bandpass', f0: 1300, f1: 800, q: 1.4, attack: 0.004 });
+      },
+    },
+    spyDrop: {
+      // out of a tree, straight down at you: cloth, going like a flag
+      play: (s, t) => {
+        whoosh(s, t, 1500, 420, 0.4, 0.5, 0.8, 0.06);
+        for (let i = 0; i < 6; i++) s.noise(t + 0.04 + i * 0.052, { dur: 0.03, vol: 0.3 * (0.5 + i * 0.1), type: 'bandpass', f0: 760 + (i % 2) * 260, q: 1.6, attack: 0.004 });
+        leaves(s, t, 0.3, 0.2, 7);
+      },
+    },
+    spyEyes: {
+      // somebody's looking at you: two very small notes that shouldn't be next to each other
+      play: (s, t) => {
+        shaped(s, t, { dur: 0.8, wave: 'triangle', f0: 1244, f1: 1232, env: [[0.05, 0.07], [0.3, 0.05], [0.8, 0]] });
+        shaped(s, t + 0.08, { dur: 0.8, wave: 'triangle', f0: 1318, f1: 1312, env: [[0.05, 0.06], [0.3, 0.045], [0.8, 0]] });
+        thump(s, t, 74, 52, 0.4, 0.3, 0.04);
+      },
+    },
+    spyWind: {
+      // here it comes: steel, turned over in a hand
+      minGap: 0.12,
+      play: (s, t) => {
+        chime(s, t, [2637, 3951], 0.2, 0.1, 'triangle');
+        s.noise(t, { dur: 0.09, vol: 0.2, type: 'bandpass', f0: 3000, f1: 5200, q: 2.4, attack: 0.02 });
+      },
+    },
+    spyLunge: {
+      // right through where you were standing
+      play: (s, t) => {
+        thump(s, t, 140, 60, 0.09, 0.3);
+        whoosh(s, t, 700, 3400, 0.2, 0.62, 1, 0.02);
+        s.noise(t + 0.05, { dur: 0.12, vol: 0.24, type: 'highpass', f0: 4600, attack: 0.02 });
+      },
+    },
+    spySlash: {
+      // and back up through it: quick, thin
+      play: (s, t) => {
+        whoosh(s, t, 1500, 4600, 0.13, 0.55, 1.3, 0.015);
+        chime(s, t + 0.04, [3322], 0.16, 0.04, 'triangle');
+      },
+    },
+    spyHurt: {
+      // through a mask, and not wanting to be heard (pitch: up, for the ones who are higher)
+      minGap: 0.12,
+      play: (s, t, o) => {
+        const p = (o.pitch || 1) * (0.94 + Math.random() * 0.12);
+        shaped(s, t, { dur: 0.17, wave: 'sawtooth', f0: 168 * p, f1: 112 * p, filter: { type: 'bandpass', freq: 520 * p }, env: [[0.015, 0.3], [0.08, 0.2], [0.17, 0]] });
+        s.noise(t, { dur: 0.1, vol: 0.12, type: 'bandpass', f0: 900 * p, f1: 600 * p, q: 1.4, attack: 0.01 });
+      },
+    },
+    spyDie: {
+      // the wind out of them, and down on to their knees
+      play: (s, t, o) => {
+        const p = o.pitch || 1;
+        shaped(s, t, { dur: 0.6, wave: 'sawtooth', f0: 190 * p, f1: 84 * p, filter: { type: 'bandpass', freq: 560 * p }, env: [[0.03, 0.32], [0.22, 0.24], [0.6, 0]] });
+        s.noise(t + 0.05, { dur: 0.4, vol: 0.12, type: 'bandpass', f0: 1000 * p, f1: 500 * p, q: 1.2, attack: 0.05 });
+        thump(s, t + 0.34, 120, 58, 0.12, 0.34);
+        leaves(s, t + 0.34, 0.14, 0.2, 5);
+      },
+    },
+    smokeBomb: {
+      // a pop, and smoke going everywhere (soft: not much of one)
+      minGap: 0.08,
+      play: (s, t, o) => {
+        const k = o.soft ? 0.55 : 1;
+        s.noise(t, { dur: 0.05, vol: 0.6 * k, type: 'lowpass', f0: 2400, f1: 700, attack: 0.002 });
+        thump(s, t, 210, 70, 0.12, 0.6 * k);
+        shaped(s, t + 0.02, { dur: 0.7, type: 'bandpass', f0: 2200, f1: 700, q: 0.7, env: [[0.03, 0.34 * k], [0.25, 0.16 * k], [0.7, 0]] });
+      },
+    },
+    knifeThrow: {
+      // one knife, on its way (fan: three of them)
+      minGap: 0.06,
+      play: (s, t, o) => {
+        for (let i = 0; i < (o.fan ? 3 : 1); i++) {
+          whoosh(s, t + i * 0.028, 2000 + i * 300, 4600, 0.12, 0.42, 1.6, 0.01);
+          chime(s, t + i * 0.028, [3136 + i * 330], 0.14, 0.05, 'triangle');
+        }
+      },
+    },
+    knifeHit: {
+      // it got you
+      minGap: 0.05,
+      play: (s, t) => {
+        s.noise(t, { dur: 0.05, vol: 0.5, type: 'bandpass', f0: 2600, f1: 1200, q: 1.1, attack: 0.001 });
+        thump(s, t, 200, 78, 0.1, 0.55);
+        s.noise(t + 0.02, { dur: 0.09, vol: 0.26, type: 'lowpass', f0: 1200, f1: 400 });
+      },
+    },
+    knifeStick: {
+      // ...it didn't: into the ground, and humming about it
+      minGap: 0.05,
+      play: (s, t) => {
+        thump(s, t, 230, 110, 0.05, 0.4);
+        s.noise(t, { dur: 0.03, vol: 0.32, type: 'bandpass', f0: 1900, q: 1.6, attack: 0.001 });
+        for (let i = 0; i < 4; i++) s.tone(t + 0.03 + i * 0.03, { type: 'triangle', f0: 620 - i * 20, dur: 0.03, vol: 0.08 * (1 - i * 0.2), attack: 0.003 });
+      },
+    },
+    // --- ...the light going (js/game/play/dark-forest.js), and what was waiting in the dark (js/game/play/forest-soul.js) ---
+    skyDark: {
+      // every sunbeam there is, going out, and the sky after them: everything sliding down, and something very big under it
+      play: (s, t) => {
+        [659, 494, 392, 311, 233].forEach((f, i) => shaped(s, t + i * 0.42, { dur: 1.5, wave: 'triangle', f0: f, f1: f * 0.7, filter: lp(1500), env: [[0.08, 0.1], [0.5, 0.06], [1.5, 0]] }));
+        shaped(s, t, { dur: 4.6, wave: 'sawtooth', f0: 62, f1: 36, filter: lp(240), env: [[1.6, 0.3], [3.2, 0.36], [4.6, 0]] });
+        shaped(s, t + 0.2, { dur: 4.4, wave: 'sawtooth', f0: 65.5, f1: 38.4, filter: lp(240), env: [[1.6, 0.24], [3.2, 0.3], [4.4, 0]] });
+        shaped(s, t, { dur: 3.8, type: 'bandpass', f0: 1500, f1: 240, q: 0.8, env: [[0.7, 0.24], [2, 0.18], [3.8, 0]] });
+        thump(s, t + 2.3, 52, 26, 1.8, 0.7, 0.05);
+      },
+    },
+    fogRoll: {
+      // the fog, all of it at once, shutting: low, and soft, and a lot of it
+      play: (s, t) => {
+        shaped(s, t, { dur: 3.4, type: 'lowpass', f0: 130, f1: 560, env: [[1.4, 0.75], [2, 0.7], [3.4, 0]] });
+        shaped(s, t + 0.2, { dur: 3, wave: 'sine', f0: 44, f1: 34, env: [[1.2, 0.4], [2, 0.36], [3, 0]] });
+        shaped(s, t + 0.4, { dur: 2.4, type: 'bandpass', f0: 520, f1: 260, q: 3, env: [[0.9, 0.14], [2.4, 0]] });
+      },
+    },
+    fogBlast: {
+      // ...and a hole blown clean through it: a wall of air, and the trees taking it. soft: only torn open
+      gain: 0.7, // (it's under the roar, not over it)
+      play: (s, t, o) => {
+        const k = o.soft ? 0.45 : 1;
+        if (!o.soft) thump(s, t, 84, 28, 0.8, 0.85);
+        shaped(s, t, { dur: 1.9, type: 'bandpass', f0: 900, f1: 220, q: 0.6, env: [[o.soft ? 0.25 : 0.05, 0.75 * k], [0.5, 0.5 * k], [1.9, 0]] });
+        shaped(s, t + 0.1, { dur: 1.7, type: 'highpass', f0: 3000, f1: 1800, env: [[0.1, 0.2 * k], [0.8, 0.12 * k], [1.7, 0]] });
+        leaves(s, t + 0.1, 1.5, 0.3 * k, o.soft ? 14 : 30);
+      },
+    },
+    lightDown: {
+      // only a thought: light, coming down through all that
+      play: (s, t) => {
+        [523, 659, 784, 1047, 1319].forEach((f, i) => shaped(s, t + i * 0.09, { dur: 1.8, wave: 'sine', f0: f, f1: f * 1.004, env: [[0.12, 0.09 / (1 + i * 0.2)], [0.8, 0.05], [1.8, 0]] }));
+        shaped(s, t, { dur: 1.7, type: 'highpass', f0: 5200, f1: 7600, env: [[0.3, 0.07], [0.9, 0.04], [1.7, 0]] });
       },
     },
   };
@@ -5091,6 +5626,8 @@
    *   heights    the wind on top of the great desert wall: the storm, lighter, a long howl
    *   roof       inside the wall's roof: the facility's kind of hum, lower and emptier
    *   forest     the greenever forest: hardly anything. Leaves, a very long way up
+   *   gloom      ...with the light gone out of it: no leaves at all, just something low, breathing - closer, the further into the
+   *              black fog you are (force())
    *   frost      the frostlands' blizzard: a cold roar, a hiss of driving snow, howls over it and a rumble under it -
    *              all of it worse the further in you are (worst: what it gets to; see force())
    *   whiteout   the same blizzard once you've seen the cave: worse than ever - louder, more snow in it, both howls
@@ -5111,11 +5648,13 @@
     barn: { gain: 0.08, low: 240, grit: 0.02, howl: [380, 5, 0.3] },
     heights: { gain: 0.15, low: 820, grit: 0.15, howl: [860, 6, 0.42] },
     forest: { gain: 0.05, low: 360, grit: 0.2, rise: 1.6 },
+    gloom: { gain: 0.075, low: 250, grit: 0.05, howl: [240, 5, 0.3], rise: 2.4, worst: { gain: 2, low: 170, grit: 0.02, howl: 0.55 } },
     frost: { gain: 0.17, low: 780, grit: 0.11, howl: [650, 7, 0.5], deep: 0.5, rise: 0.8, worst: { gain: 1.35, low: 980, grit: 0.15, howl: 0.6, deep: 1 } },
     whiteout: { gain: 0.2, low: 1000, grit: 0.17, howl: [600, 7, 0.62], deep: 1, rise: 1.2, worst: { gain: 1.5, low: 1300, grit: 0.24, howl: 0.8, deep: 1.35 } },
     cave: { gain: 0.12, low: 560, grit: 0.05, howl: [560, 6, 0.42], deep: 0.35, rise: 1.5, worst: { gain: 0.3, low: 300, grit: 0.01, howl: 0.12, deep: 0.35 } },
     cell: { gain: 0.12, low: 320, grit: 0.02, howl: [420, 6, 0.3], deep: 0.25, rise: 2 }, // (the blizzard, a long way off, through rock)
   };
+  const HUSH = 0.16; // how much is left of any of it, hushed
   // the arcane dimension's hum: how loud; and each part of it [just past the barrier, very far in] (beat: the third note's
   // frequency, a little off the low one - the further off, the faster it beats)
   const HUM = { gain: 0.018, hum: [0.55, 0.9], beat: [73.9, 76], shimmer: [0.05, 0.12], air: [0.06, 0.14], out: [1, 1.35] };
@@ -5127,6 +5666,26 @@
       this.kind = 'facility';
       this.nodes = null;
       this.k = 0; // (force())
+      this.bus = null; // (what it all goes through: out(), hush())
+      this.hushed = false;
+    }
+
+    /** Where every one of them goes. */
+    out() {
+      const s = this.synth;
+      if (!this.bus) {
+        this.bus = s.ctx.createGain();
+        this.bus.gain.value = this.hushed ? HUSH : 1;
+        this.bus.connect(s.out);
+      }
+      return this.bus;
+    }
+
+    /** Right down to hardly anything, whichever it is (and back). */
+    hush(on) {
+      if (this.hushed === on) return;
+      this.hushed = on;
+      if (this.bus) this.bus.gain.setTargetAtTime(on ? HUSH : 1, this.synth.ctx.currentTime, on ? 0.3 : 0.45);
     }
 
     set(on, kind = 'facility') {
@@ -5253,7 +5812,7 @@
       const out = ctx.createGain();
       vary(out.gain, 1, worst && worst.gain);
       gain.connect(out);
-      out.connect(s.out);
+      out.connect(this.out());
       return { gain, sources, kind, worse: worst ? worse : null, k: this.k };
     }
 
@@ -5337,7 +5896,7 @@
       const out = ctx.createGain();
       vary(out.gain, HUM.out);
       gain.connect(out);
-      out.connect(s.out);
+      out.connect(this.out());
       return { gain, sources, kind: 'arcane', worse, k };
     }
 
@@ -5381,7 +5940,7 @@
         hissGain.connect(gain);
         hiss.start(t);
         filter.connect(gain);
-        gain.connect(s.out);
+        gain.connect(this.out());
         this.nodes = { gain, sources: osc.concat([hiss]), kind: this.kind };
       } else if (!this.wanted && this.nodes) {
         this.stopNodes(t);
@@ -5493,6 +6052,7 @@
       this.webAudio = typeof window.nw !== 'undefined' && !!AudioContextClass;
       this.clips = new Map();
       this.current = null;
+      this.second = null; // (over(): two at once)
       this.gain = 1.6;
     }
 
@@ -5625,9 +6185,20 @@
       return h;
     }
 
+    /** Somebody else at the same time: said over the top of whoever's talking already (nothing waits for it to finish). */
+    over(path, fallback) {
+      const main = this.current;
+      this.current = null; // (so it isn't cut off)
+      const h = this.play(path, fallback);
+      this.current = main;
+      this.second = h;
+      return h;
+    }
+
     stop() {
       if (this.current) this.current.stop();
-      this.current = null;
+      if (this.second) this.second.stop();
+      this.current = this.second = null;
     }
   }
 

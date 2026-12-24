@@ -709,7 +709,7 @@
             const box = { x: this.facing > 0 ? this.x + 2 : this.x - 26, y: this.y - 26, w: 24, h: 16 };
             if (overlaps(box, p.hurtbox())) {
               this.hitDone = true;
-              const r = p.takeHit({ amount: 9, dir: this.facing, kb: 170 });
+              const r = p.takeHit({ amount: 9, dir: this.facing, kb: 170, by: this });
               if (r === 'hurt' || r === 'block') v.impact(p.x - this.facing * 2, p.y - 20, this.facing, { size: 6, lines: 6, sparks: 5 });
               if (r === 'parry') {
                 this.hurtTime = 1;
@@ -979,7 +979,7 @@
             if (Math.random() < 0.7) v.sparks(tip.x, tip.y, this.facing, 2, ['#ffffff', '#fff27a', '#9fd8ff']);
             if (overlaps(box, p.hurtbox())) {
               this.hitDone = true;
-              const r = p.takeHit({ amount: 12, dir: this.facing, kb: 170 });
+              const r = p.takeHit({ amount: 12, dir: this.facing, kb: 170, by: this });
               if (r === 'hurt' || r === 'block') {
                 v.impact(tip.x, tip.y, this.facing, { size: 7, lines: 7, lineColor: '#fff6a0', sparks: 8, sparkColors: ['#ffffff', '#fff27a', '#9fd8ff'] });
                 this.game.audio.play('robotZap');
@@ -1023,7 +1023,7 @@
           const box = { x: this.x - 12 + this.facing * 4, y: this.y - 34, w: 24, h: 32 };
           if (!this.hitDone && overlaps(box, p.hurtbox())) {
             this.hitDone = true;
-            const r = p.takeHit({ amount: 14, dir: this.facing, kb: 240 });
+            const r = p.takeHit({ amount: 14, dir: this.facing, kb: 240, by: this });
             if (r === 'hurt' || r === 'block') {
               v.impact(p.x - this.facing * 4, p.y - 18, this.facing, { size: 9, lines: 9, heavy: true, sparks: 10 });
               this.game.camera.shake(0.3);

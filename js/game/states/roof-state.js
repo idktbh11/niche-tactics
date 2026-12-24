@@ -15,7 +15,8 @@
  *               can ("it seems like a boss type of enemy..."). It draws itself up ("but if not...") and roars:
  *               the room shakes, everything goes red, every screen on the wall shatters ("then i'm freaking
  *               screwed!"). The fight's to come: for now, that's gary's (js/game/states/reveal-state.js).
- *               Hold [pause] to skip it.
+ *               Hold [pause] to skip it. (It turns up in the frostlands and the forest as well, and goes much the
+ *               same: js/game/play/soul-scene.js)
  *
  * story.roof is saved on the way in; a save continued after that starts at the top of the hall.
  */
@@ -541,7 +542,7 @@
 
     onEnemyKilled() {}
 
-    onKnockOut() {}
+    comeRound() {} // (nothing in here can kill you)
 
     goOut() {
       if (this.leaving || this.cutscene) return;

@@ -2,8 +2,9 @@
  * BiomeState: what every place koa's blast can send you has in common (NT.Hero.biome picks the place by
  * class: the marifad desert, js/game/states/desert-state.js; the glacial frostlands,
  * js/game/states/frost-state.js; the greenever forest, js/game/states/forest-state.js; the arcane dimension,
- * js/game/states/arcane-state.js - and the elven kingdom over the forest's gate, js/game/states/kingdom-state.js,
- * which nobody lands in, but which is built on this all the same). Each is the play
+ * js/game/states/arcane-state.js - and the elven kingdom over the forest's gate, js/game/states/kingdom-state.js, and
+ * the woods round the back of it, js/game/states/backwoods-state.js, which nobody lands in, but which are built on this
+ * all the same: those and the forest by way of js/game/states/woods-state.js). Each is the play
  * state somewhere else (js/game/states/play-state.js: the player, moves, menus, the HUD), and each:
  *
  *   arrives    up through the red nebula, out of the white of koa's blast, then three seconds of
@@ -16,8 +17,9 @@
  *              where that takes you, and skippable() whether the part that's on can be)
  *   recalls    the facility recall takes you back to the facility's training room - and from there,
  *              back out to the same spot (biomeX: the play state sends you to your class's place; or
- *              play.backTo, where the place says - the cave's, the kingdom's)
+ *              play.backTo, where the place says - the cave's, the backwoods': recallFrom)
  *   counts     what you kill: its experience (the only way to get any)
+ *   dies       (you do) and puts you somewhere to try again from: comeRound() (js/game/play/death.js)
  *   goes on    where a place goes on a long way (the frostlands, the forest, the dimension), things turn up at fixed spots along the
  *              way (Spots; this.spots is the place's own), a screen ahead of you
  *
@@ -209,6 +211,13 @@
       return this.cutscene && !this.leaving;
     }
 
+    // --- dying (js/game/play/death.js) -----------------------------------------------------------
+
+    /** You come round where you fell (a place where things are after you has more to do than that). */
+    comeRound() {
+      this.projectiles = this.projectiles.filter((pr) => !pr.hostile);
+    }
+
     // --- out there -------------------------------------------------------------------------------
 
     /** Something went down: its experience (the only way to get any), and one more fight had. */
@@ -311,8 +320,13 @@
         self.leaving = true;
         self.save();
         g.audio.music.stop(0.6);
-        g.states.change('play', { slot: self.slot, recalled: true, biomeX: p.x });
+        g.states.change('play', Object.assign({ slot: self.slot, recalled: true }, self.recallFrom()));
       })());
+    }
+
+    /** What the facility needs to know to send you back out here after. (A place your class doesn't land in says so: backTo.) */
+    recallFrom() {
+      return { biomeX: this.player.x };
     }
 
     // --- drawing --------------------------------------------------------------------------------

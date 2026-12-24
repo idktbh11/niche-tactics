@@ -24,7 +24,7 @@
   // to the glacial frostlands, the archer to the greenever forest, the mage to the arcane dimension
   const BIOMES = { fighter: 'desert', 'sword-holder': 'frost', archer: 'forest', mage: 'arcane' };
   const PLACES = { desert: 'the desert', frost: 'the frostlands', forest: 'the forest', arcane: 'the dimension' }; // (what to call them)
-  const STORY_FLAGS = ['door', 'hallway', 'koa', 'desert', 'mask', 'storm', 'wall', 'house', 'draxal', 'walltop', 'roof', 'frost', 'blanket', 'blizzard', 'cave', 'cavern', 'inCave', 'ring', 'coat', 'jail', 'vuka', 'forest', 'guard', 'rustle', 'gate', 'kingdom', 'escaped', 'arcane', 'barrier', 'rattle'];
+  const STORY_FLAGS = ['door', 'hallway', 'koa', 'desert', 'mask', 'storm', 'wall', 'house', 'draxal', 'walltop', 'roof', 'frost', 'blanket', 'blizzard', 'cave', 'cavern', 'inCave', 'ring', 'coat', 'jail', 'vuka', 'forest', 'guard', 'rustle', 'gate', 'kingdom', 'escaped', 'commotion', 'ellia', 'dark', 'arcane', 'barrier', 'rattle'];
 
   class Hero {
     constructor(slot) {
@@ -46,15 +46,17 @@
       // (cavern: been in; inCave: in there now), the goblins' ring won, the coat found in their camp, the cell broken
       // open (jail), the talk with vuka had (vuka) - or, for the archer,
       // the forest landed in, on your guard, the rustle in the bushes heard, the elven kingdom's gate found at the far end
-      // of it (gate), over it and in (kingdom: in there now - or out the other side, escaped) - or, for the mage, the
-      // arcane dimension landed in, the barrier up, the barrier rattling
+      // of it (gate), over it and in (kingdom: in there now - or out the other side, escaped), whatever that noise was
+      // seen from behind a tree (commotion), and the talk after it had, and ellia with you (ellia), and the light going out
+      // of the forest (dark) - or, for the mage, the arcane dimension landed in, the barrier up, the barrier rattling
       const st = p.story || {};
       this.story = { cleared: (st.cleared || []).slice() };
       for (const k of STORY_FLAGS) this.story[k] = !!st[k];
       // every enemy killed, for good: none of them ever comes back (so there's no farming experience). Ids are
       // where each one was placed: f<section>.<n> (the facility), d<spot>.<n> (the desert), c<water hole>.<n>
       // (its crabs), w<lot>.<n> (the top of the wall), i<spot>.<n> (the frostlands), k<lot>.<n> (the frostlands'
-      // cave), g<spot>.<n> (the forest), a<spot>.<n> (the arcane dimension)
+      // cave), g<spot>.<n> (the forest), b<spot>.<n> (...round the back of the elven kingdom), s<spot>.<n> (the spies
+      // there), a<spot>.<n> (the arcane dimension)
       this.killed = new Set(p.killed || []);
       this._stats = null;
     }
@@ -315,7 +317,7 @@
     return total;
   }
 
-  const KILL_ID = /^[fdcwikga][a-z0-9]{1,16}\.\d{1,2}$/; // (see Hero.killed)
+  const KILL_ID = /^[fdcwikgbsa][a-z0-9]{1,16}\.\d{1,2}$/; // (see Hero.killed)
 
   /** Validate stored progress; anything that doesn't fit the class is dropped. */
   Hero.sanitize = function (raw, classId) {
@@ -388,6 +390,11 @@
     const gate = rustle && st.gate === true;
     const kingdom = gate && st.kingdom === true;
     const escaped = kingdom && st.escaped === true;
+    // ...and out there, round the back of it: the spies and the two sisters seen, then the talk had (ellia's with you),
+    // then the light gone out of the forest
+    const commotion = escaped && st.commotion === true;
+    const ellia = commotion && st.ellia === true;
+    const dark = ellia && st.dark === true;
     // the arcane dimension: landed in, then the barrier up, then (a long way in) the barrier rattling
     const arcane = koa && biome === 'arcane' && st.arcane === true;
     const barrier = arcane && st.barrier === true;
@@ -443,6 +450,9 @@
         gate,
         kingdom,
         escaped,
+        commotion,
+        ellia,
+        dark,
         arcane,
         barrier,
         rattle,

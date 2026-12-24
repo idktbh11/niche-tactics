@@ -17,15 +17,17 @@
  *   out there     things turn up as you go (js/game/play/forest-foes.js), most of them by surprise - one of
  *                 each to start with, then any of them. A spider's web sticks you where you are (webUp): tug at
  *                 it, or dash, to tear it off. Old arrows stick out of the ground here and there: somebody's
- *                 been through before you
+ *                 been through before you. (All of that it's got in common with the woods round the back of the
+ *                 elven kingdom: js/game/states/woods-state.js)
  *   the rustle    a long, long way in (Forest.RUSTLE_AT - further than anything happens in the desert or the
  *                 frostlands) there's a rustle in the bushes. And another one, closer. You whip round, bow up:
  *                 nothing there. So something's following you. From there on you don't hang about: back to your
  *                 normal pace, still crouched, looking round a lot more - and every so often a bush
  *                 behind you rustles. You never see what it is
  *   the gate      and a long way on from that, the forest ends at a wall, and a gate in it: the elven kingdom's.
- *                 You look up it, and climb it (a minigame), and from the top of it you can see the whole
- *                 kingdom - and you hop down into it (js/game/play/forest-gate.js: this.gate)
+ *                 You look up it, and climb it (a minigame: js/game/play/forest-gate.js, this.gate) - and over the top
+ *                 of it is the whole kingdom, and its castle (a cutscene: js/game/films/gate-film.js), and down you go
+ *                 into it
  *
  * Your lines are in js/data/forest-scene.js. story.forest is set when you land, story.guard once you're on your
  * guard, story.rustle after the rustle, story.gate once you've seen the gate, story.kingdom once you're over it
@@ -41,8 +43,6 @@
   const W = NT.Config.width;
   const CAREFUL = 46; // px a second, just landed, going carefully
   const CROUCHED = 0.84; // ...on your guard: this much of your pace (until the rustle: then all of it)
-  const WEBBED = { pace: 0.38, time: 3, tug: 0.24 }; // caught in web: this much of it, for so long (each tug at it takes some off that)
-  const TUGS = ['moveLeft', 'moveRight', 'jump', 'attack', 'block'];
   // how you go about, on your guard: crouched (the animations, and how many px down you are)
   const GAIT = { idle: 'sneak', run: 'sneakRun', still: 'sneakStill', walk: 'sneakWalk', low: 2 };
   // looking about: [which way (the rig's turn: 0 ahead, 1 toward you, 2 back), seconds]...
@@ -54,16 +54,14 @@
   ];
   // ...and how long between them, in seconds [before the rustle, after]
   const LOOK_EVERY = [[2.6, 5.4], [1, 2.6]];
-  // old arrows stuck in the ground: from how far past going on your guard, and how far apart
-  const ARROWS = { from: 260, gap: 560, spread: 240 };
+  const ARROWS = NT.Forest.GUARD_AT + 260; // where the first of the old arrows stuck in the ground is
   // what turns up out there: you meet one of each, then it's a lot like this over and over, in any order
   const SPOTS = new NT.BiomeState.Spots({
     id: 'g', seed: 5127, from: NT.Forest.GUARD_AT + 460, gap: [390, 660], types: NT.ForestFoes.TYPES, first: NT.ForestFoes.FIRST, lot: NT.ForestFoes.LOT, twos: NT.ForestFoes.TWOS,
     keep: [[NT.Forest.RUSTLE_AT - 420, NT.Forest.RUSTLE_AT + 420], [NT.Forest.GATE_AT - 1100, Infinity]], // (nothing in the way of the rustle, or at the gate)
   });
-  const KO_LINES = ['you lie in the moss a while. something comes and sniffs you. it loses interest.', 'when you come round you\'re covered in leaves. it was nearly a burial.'];
 
-  class ForestState extends NT.BiomeState {
+  class ForestState extends NT.WoodsState {
     /** params: { slot, x (where to be, back from the facility), recalled (came by the recall) } */
     enter(params) {
       const g = this.game, F = NT.Forest;
@@ -88,13 +86,9 @@
       this.phase = !st.forest ? 'red' : st.guard ? 'free' : 'careful';
       const at = st.gate ? F.GATE_AT - 260 : st.rustle ? F.RUSTLE_AT : F.GUARD_AT + 40;
       const x = this.phase === 'free' ? (params.x != null ? clamp(params.x, F.EDGE + 30, F.GATE_AT - 120) : at) : F.START;
-      this.foes = [];
-      this.spots = SPOTS; // (where they turn up)
-      this.kills = 0;
-      this.lastCamX = null; // (which way the view's going: things turn up on that side)
-      this.stocked = new Set(); // which lots of old arrows are out
+      this.enterWoods();
+      this.spots = SPOTS; // (where things turn up)
       this.gait = st.guard ? GAIT : null;
-      this.webbed = 0; // caught in a spider's web: seconds left of it
       this.look = null; // looking about, just now: { steps, i, t }
       this.lookIn = rand(1.5, 3);
       this.followIn = rand(9, 15); // (after the rustle) when a bush behind you next goes
@@ -594,71 +588,13 @@
 
     // --- the world ------------------------------------------------------------------------------
 
-    /** Everything you can hit. */
-    targets() {
-      return this.foes.filter((e) => !e.dead && !e.gone && !e.hidden);
-    }
-
-    /** Something close by after you: no passive regen (and no looking about). */
-    inCombat() {
-      const p = this.player;
-      for (const e of this.foes) if (!e.dead && !e.gone && e.alerted && Math.abs(e.x - p.x) <= 320) return true;
-      return false;
-    }
-
     interactables() {
       return this.gate.interactables([]);
     }
 
-    /** Down in the moss: you come round where you fell, and whatever it was has gone. */
-    onKnockOut() {
-      const g = this.game, p = this.player, self = this;
-      g.toasts.show(pick(KO_LINES), { duration: 3.5 });
-      g.scripts.start((function* () {
-        yield 1.1;
-        g.fadeColor = '#000000';
-        const out = g.tweens.to(g, { fade: 1 }, 0.5, { ease: Ease.inQuad });
-        yield () => out.done;
-        self.clearOut();
-        self.camX = p.x - W / 2;
-        yield 0.5;
-        g.tweens.to(g, { fade: 0 }, 0.7, { ease: Ease.outQuad });
-      })());
-    }
-
     /** How fast you go: a bit slower on your guard (after the rustle it's your own pace again); hardly at all in web. */
     get speedScale() {
-      return (this.gait && !this.hero.story.rustle ? CROUCHED : 1) * (this.webbed > 0 ? WEBBED.pace : 1);
-    }
-
-    /** A spider's got you: you're stuck in it. */
-    webUp() {
-      const p = this.player;
-      if (p.state === 'ko') return;
-      this.webbed = WEBBED.time;
-      this.vfx.label(p.x, p.y - 50, 'stuck!', '#d2dae6', true);
-    }
-
-    /** Struggling out of it: every tug helps, and a dash tears it right off. */
-    updateWeb(dt) {
-      if (this.webbed <= 0) return;
-      const g = this.game, p = this.player;
-      this.webbed -= dt;
-      if (TUGS.some((a) => g.input.wasPressed(a))) {
-        this.webbed -= WEBBED.tug;
-        this.vfx.particles.spawn({ x: p.x + rand(-8, 8), y: p.y - rand(6, 30), vx: rand(-40, 40), vy: -rand(10, 50), ay: 160, life: 0.5, colors: ['#ffffff', '#d2dae6'], size: 1, layer: 1 });
-      }
-      if (this.webbed > 0 && p.state !== 'dash' && p.state !== 'ko') return;
-      this.webbed = 0;
-      g.audio.play('webTear');
-      for (let i = 0; i < 14; i++) this.vfx.particles.spawn({ x: p.x + rand(-10, 10), y: p.y - rand(2, 34), vx: rand(-70, 70), vy: -rand(10, 80), ay: 220, drag: 1.4, life: rand(0.4, 0.8), colors: ['#ffffff', '#d2dae6', '#9aa6b8'], size: 1, layer: 1 });
-    }
-
-    /** Everything out here gone (it turns up again as you go on). */
-    clearOut() {
-      for (const e of this.foes) e.gone = true;
-      this.foes = [];
-      this.projectiles = this.projectiles.filter((pr) => !pr.hostile);
+      return (this.gait && !this.hero.story.rustle ? CROUCHED : 1) * super.speedScale;
     }
 
     // --- the loop -------------------------------------------------------------------------------
@@ -701,7 +637,7 @@
           this.timers.splice(this.timers.indexOf(tm), 1);
           tm.fn();
         }
-        this.stockArrows();
+        this.stockArrows(ARROWS);
         this.collectArrows(sdt);
         this.updateFoes(sdt);
         this.updateWeb(sdt);
@@ -839,19 +775,6 @@
       if (a.t > 14) this.acorn = null;
     }
 
-    /** Old arrows, stuck in the ground here and there along the way: each lot's there by the time you can see it. */
-    stockArrows() {
-      const F = NT.Forest, from = F.GUARD_AT + ARROWS.from;
-      for (let n = Math.max(0, Math.floor((this.camX - 80 - from) / ARROWS.gap)); ; n++) {
-        const x = from + n * ARROWS.gap + NT.Utils.hash2(n, 17) * ARROWS.spread;
-        if (from + n * ARROWS.gap > this.camX + W + 80) break;
-        if (this.stocked.has(n) || x < this.camX - 60 || x > this.camX + W + 60) continue;
-        this.stocked.add(n);
-        const k = 1 + Math.floor(NT.Utils.hash2(n, 23) * 3);
-        for (let i = 0; i < k; i++) this.dropArrow(x + i * 7 + NT.Utils.hash2(n, i) * 5, this.level.floor, i % 2 ? -1 : 1, Math.PI / 2 + (NT.Utils.hash2(i, n) - 0.5) * 0.9);
-      }
-    }
-
     updateCamera(dt) {
       if (this.phase === 'red' || this.phase === 'black') return;
       const p = this.player;
@@ -872,15 +795,10 @@
         this.renderRed(ctx);
         return;
       }
-      if (this.gate.perch) {
-        this.gate.renderPerch(ctx); // (the view from the top of the gate)
-        return;
-      }
       const cam = this.game.camera, p = this.player, lv = this.level, F = lv.floor;
       const camX = Math.round(this.camX), sx = Math.round(cam.shakeX), lift = Math.round(this.gate.camY);
       const sy = Math.round(cam.shakeY) + lift; // (looking up the gate: everything down by lift)
       const ox = -camX + sx, oy = sy;
-      const seen = (e) => e.x + ox > -90 && e.x + ox < W + 90;
       lv.lift = lift;
       if (lift > 0) ctx.drawImage(NT.GateArt.upper(W, 480), sx, sy - 480); // (what's over the forest, up there)
       lv.renderBack(ctx, camX, sx, sy);
@@ -888,16 +806,11 @@
       this.renderShadow(ctx, ox, oy);
       for (const a of this.floorArrows) a.render(ctx, ox, oy);
       this.vfx.render(ctx, ox, oy, 'back');
-      for (const e of this.foes) if (seen(e)) e.render(ctx, ox, oy);
+      this.renderFoes(ctx, ox, oy, 'body');
       for (const pr of this.projectiles) pr.render(ctx, ox, oy);
       this.vfx.render(ctx, ox, oy, 'trail');
       p.render(ctx, ox, oy);
-      if (this.webbed > 0) {
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, this.webbed / 0.5);
-        ctx.drawImage(NT.ForestFoesArt.webbed(), Math.round(p.x - 16 + ox), Math.round(p.y - 37 + oy));
-        ctx.restore();
-      }
+      this.renderWeb(ctx, ox, oy);
       if (this.acorn) ctx.drawImage(NT.ForestArt.acorn(), Math.round(this.acorn.x - 3 + ox), Math.round(this.acorn.y - 4 + oy));
       lv.renderFrontRows(ctx, camX, sx, sy);
       this.vfx.render(ctx, ox, oy, 'front');
@@ -905,14 +818,10 @@
       this.gate.renderClimb(ctx, ox, oy);
       if (this.pillar > 0) NT.VFX.pillar(ctx, NT.Forest.START + ox, 0, F + oy, this.pillar, this.time, { width: 22, solid: true });
       for (const pr of this.projectiles) if (pr.renderGlow) pr.renderGlow(ctx, ox, oy);
-      for (const e of this.foes) if (seen(e)) e.renderGlow(ctx, ox, oy);
+      this.renderFoes(ctx, ox, oy, 'glow');
       p.renderGlow(ctx, ox, oy);
       this.vfx.render(ctx, ox, oy, 'glow');
-      for (const e of this.foes) {
-        if (!seen(e)) continue;
-        e.renderBar(ctx, ox, oy);
-        e.renderBark(ctx, ox, oy);
-      }
+      this.renderFoes(ctx, ox, oy, 'bars');
       p.renderMeter(ctx, ox, oy);
     }
 
@@ -935,18 +844,6 @@
         ctx.fillRect(0, 74 + i * 4, W, 92 - i * 8);
       }
       super.renderTitle(ctx);
-    }
-
-    /** Your shadow on the moss (the light's from up on the right: it lies a little to the left). */
-    renderShadow(ctx, ox, oy) {
-      const p = this.player, F = this.level.floor;
-      const lying = p.rig.spec(p.anim, p.frameIndex()).tilt > 40;
-      const k = Math.max(0.3, 1 - Math.max(0, F - p.y) / 90);
-      const w = Math.round((lying ? 30 : 15) * k);
-      const x = Math.round(p.x - (lying ? 18 : w / 2 + 2) + ox);
-      ctx.fillStyle = NT.Transitions.ditherStyle(ctx, 0.4 * k + 0.15, '#12302c') || '#12302c';
-      ctx.fillRect(x, F - 1 + oy, w, 2);
-      ctx.fillRect(x + 1, F + 1 + oy, Math.max(1, w - 4), 1);
     }
   }
 
