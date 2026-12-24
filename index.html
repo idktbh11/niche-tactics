@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>niche tactics</title>
+  <meta name="description" content="niche tactics - a humorous retro pixel-art rpg. (main menu build)">
+  <link rel="icon" id="favicon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game" tabindex="0" aria-label="niche tactics main menu"></canvas>
+  <noscript><p class="noscript">niche tactics needs javascript. (the game also needs to exist. we're working on both.)</p></noscript>
+
+  <!-- core -->
+  <script src="js/core/namespace.js"></script>
+  <script src="js/core/config.js"></script>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/events.js"></script>
+  <script src="js/core/storage.js"></script>
+  <script src="js/core/loop.js"></script>
+  <script src="js/core/state-machine.js"></script>
+  <script src="js/core/coroutines.js"></script>
+  <script src="js/core/tween.js"></script>
+
+  <!-- graphics -->
+  <script src="js/gfx/color.js"></script>
+  <script src="js/gfx/pixel-buffer.js"></script>
+  <script src="js/gfx/sprite.js"></script>
+  <script src="js/gfx/font.js"></script>
+  <script src="js/gfx/renderer.js"></script>
+  <script src="js/gfx/camera.js"></script>
+  <script src="js/gfx/particles.js"></script>
+  <script src="js/gfx/lighting.js"></script>
+  <script src="js/gfx/transitions.js"></script>
+  <script src="js/gfx/shockwaves.js"></script>
+  <script src="js/gfx/relief.js"></script>
+
+  <!-- data -->
+  <script src="js/data/classes.js"></script>
+  <script src="js/data/items.js"></script>
+  <script src="js/data/skills.js"></script>
+  <script src="js/data/koa-scene.js"></script>
+  <script src="js/data/desert-scene.js"></script>
+  <script src="js/data/frost-scene.js"></script>
+  <script src="js/data/forest-scene.js"></script>
+  <script src="js/data/kingdom-scene.js"></script>
+  <script src="js/data/arcane-scene.js"></script>
+  <script src="js/data/draxal-scene.js"></script>
+  <script src="js/data/vuka-scene.js"></script>
+
+  <!-- systems -->
+  <script src="js/systems/settings.js"></script>
+  <script src="js/systems/keybinds.js"></script>
+  <script src="js/systems/input.js"></script>
+  <script src="js/systems/audio.js"></script>
+  <script src="js/vendor/obscenity.js"></script>
+  <script src="js/systems/name-filter.js"></script>
+  <script src="js/systems/hero-sheet.js"></script>
+  <script src="js/systems/saves.js"></script>
+
+  <!-- art -->
+  <script src="js/art/palettes.js"></script>
+  <script src="js/art/characters.js"></script>
+  <script src="js/art/props.js"></script>
+  <script src="js/art/desert-art.js"></script>
+  <script src="js/art/frost-art.js"></script>
+  <script src="js/art/cave-art.js"></script>
+  <script src="js/art/forest-art.js"></script>
+  <script src="js/art/arcane-art.js"></script>
+  <script src="js/art/storm-art.js"></script>
+  <script src="js/art/barn-art.js"></script>
+  <script src="js/art/walltop-art.js"></script>
+  <script src="js/art/roof-art.js"></script>
+  <script src="js/art/entity-art.js"></script>
+  <script src="js/art/blacksoul-art.js"></script>
+  <script src="js/art/hero.js"></script>
+  <script src="js/art/weapons.js"></script>
+  <script src="js/art/hero-anims.js"></script>
+  <script src="js/art/hero-rig.js"></script>
+  <script src="js/art/hero-back.js"></script>
+  <script src="js/art/guard-anims.js"></script>
+  <script src="js/art/facility-art.js"></script>
+  <script src="js/art/enemy-art.js"></script>
+  <script src="js/art/portraits.js"></script>
+  <script src="js/art/hero-film.js"></script>
+  <script src="js/art/samurai-art.js"></script>
+  <script src="js/art/koa-art.js"></script>
+  <script src="js/art/draxal-art.js"></script>
+  <script src="js/art/draxal-film.js"></script>
+  <script src="js/art/vuka-art.js"></script>
+  <script src="js/art/cell-art.js"></script>
+  <script src="js/art/elves/guards.js"></script>
+  <script src="js/art/elves/civilians.js"></script>
+  <script src="js/art/elves/guard-portraits.js"></script>
+  <script src="js/art/gate-art.js"></script>
+  <script src="js/art/kingdom-art.js"></script>
+  <script src="js/art/kingdom-views.js"></script>
+  <script src="js/art/kingdom-town.js"></script>
+  <script src="js/art/kingdom-green.js"></script>
+  <script src="js/art/cutaways.js"></script>
+  <script src="js/art/nebula-art.js"></script>
+  <script src="js/art/desert-foes.js"></script>
+  <script src="js/art/frost-foes.js"></script>
+  <script src="js/art/forest-foes.js"></script>
+  <script src="js/art/arcane-foes.js"></script>
+  <script src="js/art/cave-foes.js"></script>
+
+  <!-- world -->
+  <script src="js/world/actor.js"></script>
+  <script src="js/world/scene-base.js"></script>
+  <script src="js/world/backgrounds.js"></script>
+  <script src="js/world/scenes/bar.js"></script>
+  <script src="js/world/scenes/desert.js"></script>
+  <script src="js/world/scenes/field.js"></script>
+  <script src="js/world/scenes/village.js"></script>
+  <script src="js/world/underground.js"></script>
+  <script src="js/world/foreman.js"></script>
+
+  <!-- ui -->
+  <script src="js/ui/theme.js"></script>
+  <script src="js/ui/widgets.js"></script>
+  <script src="js/ui/form-widgets.js"></script>
+  <script src="js/ui/cursor.js"></script>
+  <script src="js/ui/toast.js"></script>
+  <script src="js/ui/dialogue-box.js"></script>
+  <script src="js/ui/choice-box.js"></script>
+  <script src="js/ui/logo.js"></script>
+  <script src="js/ui/class-cards.js"></script>
+  <script src="js/ui/humor.js"></script>
+  <script src="js/ui/screens/screen.js"></script>
+  <script src="js/ui/screens/main-menu.js"></script>
+  <script src="js/ui/screens/settings-screen.js"></script>
+  <script src="js/ui/screens/help-screen.js"></script>
+  <script src="js/ui/screens/credits-screen.js"></script>
+  <script src="js/ui/screens/confirm-screen.js"></script>
+  <script src="js/ui/screens/slot-screen.js"></script>
+  <script src="js/ui/screens/creator-screen.js"></script>
+  <script src="js/ui/screens/class-info-screen.js"></script>
+  <script src="js/ui/screens/pause-screen.js"></script>
+  <script src="js/ui/screens/inventory-screen.js"></script>
+  <script src="js/ui/screens/skill-tree-screen.js"></script>
+  <script src="js/ui/screens/admin-screen.js"></script>
+
+  <!-- gameplay -->
+  <script src="js/game/play/physics.js"></script>
+  <script src="js/game/play/vfx.js"></script>
+  <script src="js/game/play/status.js"></script>
+  <script src="js/game/play/kits.js"></script>
+  <script src="js/game/play/abilities.js"></script>
+  <script src="js/game/play/player.js"></script>
+  <script src="js/game/play/dummy.js"></script>
+  <script src="js/game/play/enemies.js"></script>
+  <script src="js/game/play/projectiles.js"></script>
+  <script src="js/game/play/summons.js"></script>
+  <script src="js/game/play/facility.js"></script>
+  <script src="js/game/play/breakout.js"></script>
+  <script src="js/game/play/desert.js"></script>
+  <script src="js/game/play/desert-foes.js"></script>
+  <script src="js/game/play/desert-end.js"></script>
+  <script src="js/game/play/frost.js"></script>
+  <script src="js/game/play/frost-foes.js"></script>
+  <script src="js/game/play/frost-end.js"></script>
+  <script src="js/game/play/frost-soul.js"></script>
+  <script src="js/game/play/cave.js"></script>
+  <script src="js/game/play/cave-foes.js"></script>
+  <script src="js/game/play/forest.js"></script>
+  <script src="js/game/play/forest-foes.js"></script>
+  <script src="js/game/play/forest-gate.js"></script>
+  <script src="js/game/play/elves.js"></script>
+  <script src="js/game/play/kingdom-street.js"></script>
+  <script src="js/game/play/kingdom.js"></script>
+  <script src="js/game/play/arcane.js"></script>
+  <script src="js/game/play/arcane-foes.js"></script>
+  <script src="js/game/play/entities.js"></script>
+  <script src="js/game/play/walltop.js"></script>
+  <script src="js/game/play/hud.js"></script>
+
+  <!-- game -->
+  <script src="js/game/states/menu-state.js"></script>
+  <script src="js/game/states/slots-state.js"></script>
+  <script src="js/game/states/class-state.js"></script>
+  <script src="js/game/states/reveal-state.js"></script>
+  <script src="js/game/states/play-state.js"></script>
+  <script src="js/game/states/koa-state.js"></script>
+  <script src="js/game/states/biome-state.js"></script>
+  <script src="js/game/states/desert-state.js"></script>
+  <script src="js/game/states/frost-state.js"></script>
+  <script src="js/game/states/cave-state.js"></script>
+  <script src="js/game/states/forest-state.js"></script>
+  <script src="js/game/states/kingdom-state.js"></script>
+  <script src="js/game/states/arcane-state.js"></script>
+  <script src="js/game/states/barn-state.js"></script>
+  <script src="js/game/states/cell-state.js"></script>
+  <script src="js/game/states/walltop-state.js"></script>
+  <script src="js/game/states/roof-state.js"></script>
+  <script src="js/game/states/film-state.js"></script>
+  <script src="js/game/films/film-kit.js"></script>
+  <script src="js/game/films/cell-film.js"></script>
+  <script src="js/game/films/barn-film.js"></script>
+  <script src="js/game/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

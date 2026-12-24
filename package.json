@@ -1,0 +1,62 @@
+{
+  "name": "niche-tactics",
+  "productName": "niche tactics",
+  "version": "0.1.0",
+  "description": "niche tactics - a humorous retro pixel-art rpg (main menu build)",
+  "main": "index.html",
+  "private": true,
+  "window": {
+    "title": "niche tactics",
+    "icon": "assets/ui/icon.png",
+    "width": 1280,
+    "height": 720,
+    "min_width": 640,
+    "min_height": 360,
+    "resizable": true,
+    "frame": true,
+    "show": true
+  },
+  "chromium-args": "--autoplay-policy=no-user-gesture-required",
+  "scripts": {
+    "start": "node electron/launch.js",
+    "dist": "electron-builder --win portable",
+    "dist:installer": "electron-builder --win nsis",
+    "transcribe": "node tools/transcribe.js",
+    "build:vendor": "esbuild scripts/obscenity-entry.js --bundle --format=iife --global-name=NTObscenity --charset=ascii --minify --legal-comments=inline --banner:js=\"/* obscenity (MIT, github.com/jo3-l/obscenity), bundled for niche tactics' name filter */\" --outfile=js/vendor/obscenity.js"
+  },
+  "devDependencies": {
+    "electron": "^45.2.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "obscenity": "^0.4.6"
+  },
+  "build": {
+    "appId": "com.nichetactics.game",
+    "productName": "niche tactics",
+    "asar": false,
+    "extraMetadata": {
+      "main": "electron/main.js"
+    },
+    "files": [
+      "electron/**",
+      "index.html",
+      "css/**",
+      "js/**",
+      "assets/**",
+      "*.mp3",
+      "*.ogg",
+      "Voicelines/**"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "icon": "assets/ui/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "niche tactics"
+    }
+  }
+}

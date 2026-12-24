@@ -1,0 +1,8 @@
+# downloaded by npm install
+node_modules/
+
+# built by npm run dist
+release/
+
+# local settings
+.claude/
