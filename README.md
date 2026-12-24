@@ -1282,6 +1282,14 @@ in the frostlands inside theirs (`js/game/play/frost-soul.js`).
 Browsers block audio until the first click or key press. The music ticker in
 the bottom-left says "click anywhere for sound" until then.
 
+## On the web (Vercel)
+
+The game is a plain web page, so Vercel serves the folder as it is: nothing
+to install, nothing to build (`vercel.json` says so). `.vercelignore` keeps
+the README and the desktop bits off the site. Vercel cares about capital
+letters in file names and Windows doesn't, so a path in the code has to match
+its file exactly. Saves live in each player's own browser.
+
 ## Desktop app (Electron)
 
 - `npm install` once, then `npm start` opens the game in its own window
